@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Panel · ANKARA</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f0d0b">
+  <link rel="icon" type="image/png" href="/img/monograma.png">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <header class="barra">
+    <img src="/img/monograma.png" alt="" class="logo">
+    <h1 id="titulo">Panel ANKARA</h1>
+  </header>
+  <main id="vista" aria-live="polite">
+    <p class="cargando">Cargando…</p>
+  </main>
+  <nav id="nav" class="nav" hidden>
+    <a href="#ventas" data-sec="ventas"><span class="ico">🧾</span>Ventas</a>
+    <a href="#inventario" data-sec="inventario"><span class="ico">🧪</span>Inventario</a>
+    <a href="#recetas" data-sec="recetas"><span class="ico">⚖️</span>Recetas</a>
+    <a href="#mas" data-sec="mas"><span class="ico">⚙️</span>Más</a>
+  </nav>
+  <div id="hoja" class="hoja" hidden></div>
+  <div id="aviso" class="aviso" role="status" hidden></div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

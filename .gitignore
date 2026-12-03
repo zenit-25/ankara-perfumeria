@@ -45,3 +45,7 @@ Thumbs.db
 
 # Hojas para imprimir generadas (se regeneran con impresion/generar.js)
 impresion/*.html
+
+# Panel privado: catálogo generado al compilar y datos locales
+/public/admin/catalogo.json
+/data/

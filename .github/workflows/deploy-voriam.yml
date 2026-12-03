@@ -26,16 +26,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Catálogo del panel privado
+        run: node scripts/generar-catalogo.mjs
       - run: npx ng build --base-href /
 
       - name: Marcar versión
         run: echo "$GITHUB_SHA" > dist/perfumeria-landing/browser/version.txt
 
-      # El panel no permite operaciones de escritura (borrar, extraer, reiniciar)
-      # con API key, pero sí pedir URLs de subida. Por eso se sube cada carpeta de
-      # la build directamente a su ruta en el servidor; los archivos se sobrescriben.
-      # server.js lee del disco en cada petición, así que no hace falta reiniciar
-      # (solo si cambia server.js: reiniciar a mano desde el panel).
+      # El panel de Voriam no permite operaciones de escritura (borrar, extraer,
+      # reiniciar) con API key, pero sí pedir URLs de subida. Por eso se sube cada
+      # carpeta directamente a su ruta en el servidor; los archivos se sobrescriben.
+      # La carpeta data/ (base de datos del panel privado) nunca se toca.
+      # server.js (supervisor) reinicia backend/app.js solo cuando cambia version.txt,
+      # que se sube al final. Si cambia server.js mismo, hay que reiniciar a mano.
       - name: Subir al servidor
         env:
           API_KEY: ${{ secrets.VORIAM_API_KEY }}
@@ -57,6 +60,7 @@ jobs:
           }
 
           upload_to / server.js
+          upload_to /backend backend/*.js
 
           cd dist/perfumeria-landing/browser
           # Una subida por carpeta; version.txt va al final para marcar el despliegue completo.

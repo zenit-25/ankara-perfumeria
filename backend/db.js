@@ -1,0 +1,110 @@
+// Base de datos del panel privado (SQLite integrado en Node 24, sin dependencias).
+// El archivo vive en DATA_DIR (por defecto ./data), que el despliegue nunca toca.
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const DB_FILE = path.join(DATA_DIR, 'ankara.db');
+
+const db = new DatabaseSync(DB_FILE);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS config (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sesiones (
+    token TEXT PRIMARY KEY,
+    expira INTEGER NOT NULL
+  );
+
+  -- Todo lo que se gasta al preparar: esencias (g), alcohol, fijador, potenciador y frascos.
+  CREATE TABLE IF NOT EXISTS insumos (
+    id INTEGER PRIMARY KEY,
+    tipo TEXT NOT NULL CHECK (tipo IN ('esencia','alcohol','fijador','potenciador','frasco')),
+    nombre TEXT NOT NULL,
+    codigo TEXT,
+    unidad TEXT NOT NULL CHECK (unidad IN ('g','ml','und')),
+    cantidad REAL NOT NULL DEFAULT 0,
+    minimo REAL NOT NULL DEFAULT 0,
+    tamano_ml INTEGER,
+    activo INTEGER NOT NULL DEFAULT 1,
+    creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_insumo_basico ON insumos(tipo)
+    WHERE tipo IN ('alcohol','fijador','potenciador');
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_insumo_frasco ON insumos(tamano_ml) WHERE tipo = 'frasco';
+
+  -- Cuánto lleva cada tamaño y su precio de venta.
+  CREATE TABLE IF NOT EXISTS recetas (
+    tamano_ml INTEGER PRIMARY KEY,
+    esencia REAL NOT NULL DEFAULT 0,
+    alcohol REAL NOT NULL DEFAULT 0,
+    fijador REAL NOT NULL DEFAULT 0,
+    potenciador REAL NOT NULL DEFAULT 0,
+    precio REAL NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS ventas (
+    id INTEGER PRIMARY KEY,
+    fecha TEXT NOT NULL,
+    esencia_id INTEGER NOT NULL REFERENCES insumos(id),
+    tamano_ml INTEGER NOT NULL,
+    precio REAL NOT NULL DEFAULT 0,
+    cliente TEXT,
+    nota TEXT,
+    estado TEXT NOT NULL DEFAULT 'por_preparar'
+      CHECK (estado IN ('por_preparar','preparada','entregada')),
+    preparada_en TEXT,
+    entregada_en TEXT,
+    creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS ix_ventas_estado ON ventas(estado, fecha);
+
+  -- Historial de cada cambio de inventario (preparaciones, compras, ajustes, deshacer).
+  CREATE TABLE IF NOT EXISTS movimientos (
+    id INTEGER PRIMARY KEY,
+    fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    insumo_id INTEGER NOT NULL REFERENCES insumos(id),
+    delta REAL NOT NULL,
+    motivo TEXT NOT NULL CHECK (motivo IN ('preparacion','deshacer','compra','ajuste')),
+    venta_id INTEGER REFERENCES ventas(id),
+    nota TEXT
+  );
+  CREATE INDEX IF NOT EXISTS ix_mov_venta ON movimientos(venta_id);
+  CREATE INDEX IF NOT EXISTS ix_mov_insumo ON movimientos(insumo_id, fecha);
+`);
+
+// Datos iniciales (solo se crean si no existen).
+const insertarBasico = db.prepare(
+  `INSERT OR IGNORE INTO insumos (tipo, nombre, unidad, tamano_ml) VALUES (?, ?, ?, ?)`,
+);
+insertarBasico.run('alcohol', 'Alcohol', 'ml', null);
+insertarBasico.run('fijador', 'Fijador', 'g', null);
+insertarBasico.run('potenciador', 'Potenciador', 'g', null);
+for (const ml of [30, 50, 100]) insertarBasico.run('frasco', `Frasco ${ml} ml`, 'und', ml);
+
+const insertarReceta = db.prepare(`INSERT OR IGNORE INTO recetas (tamano_ml, precio) VALUES (?, ?)`);
+insertarReceta.run(30, 30000);
+insertarReceta.run(50, 45000);
+insertarReceta.run(100, 75000);
+
+/** Ejecuta fn dentro de una transacción; si falla, no se guarda nada. */
+function transaccion(fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+module.exports = { db, transaccion, DB_FILE, DATA_DIR };

@@ -40,7 +40,7 @@ h2:first-child { margin-top: 4px; }
 /* Navegación inferior */
 .nav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--panel); border-top: 1px solid var(--borde);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -186,6 +186,36 @@ textarea { min-height: 70px; resize: vertical; }
 .acceso { max-width: 380px; margin: 8vh auto 0; text-align: center; }
 .acceso img { width: 64px; margin-bottom: 8px; }
 .acceso form { text-align: left; }
+
+/* Inventario: botón de compra en cada fila */
+.fila .der .mini {
+  margin-top: 6px; padding: 5px 10px; font-size: .8rem; border-radius: 999px;
+  border: 1px solid rgba(201, 162, 74, .55); background: transparent; color: var(--oro-claro); cursor: pointer;
+}
+
+/* Resumen */
+.selector-mes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.selector-mes button {
+  flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--borde);
+  background: var(--panel); color: var(--suave); cursor: pointer; font-size: .88rem;
+}
+.selector-mes button.activo { border-color: var(--oro); color: var(--oro-claro); background: var(--panel2); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; }
+.kpi .t { font-size: .78rem; color: var(--suave); }
+.kpi .v { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.kpi .s { font-size: .78rem; color: var(--suave); margin-top: 2px; }
+.kpi.destacado { grid-column: span 2; border-color: rgba(201, 162, 74, .5); }
+.kpi.destacado .v { font-size: 1.6rem; color: var(--oro-claro); }
+.v.neg { color: var(--rojo); }
+.tabla { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.tabla th, .tabla td { padding: 8px 6px; border-bottom: 1px solid var(--borde); text-align: right; }
+.tabla th:first-child, .tabla td:first-child { text-align: left; }
+.tabla th { color: var(--suave); font-weight: 600; }
+.barra-top { height: 6px; border-radius: 3px; background: var(--oro); margin-top: 6px; opacity: .8; }
+.costos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; text-align: center; }
+.costos .t { font-size: .76rem; color: var(--suave); }
+.costos .v { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (min-width: 760px) {
   .flotante { right: calc(50% - 340px); }

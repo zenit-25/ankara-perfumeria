@@ -203,7 +203,7 @@
     if ($nav.hidden) return;
     cerrarHoja();
     const [sec, id] = location.hash.slice(1).split('/');
-    const vistas = { ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario, recetas: vistaRecetas, mas: vistaMas };
+    const vistas = { ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario, resumen: () => vistaResumen(id), recetas: vistaRecetas, mas: vistaMas };
     marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec);
     (vistas[sec] || vistaVentas)();
   }
@@ -396,6 +396,7 @@
           <div style="text-align:right"><div class="precio">${pesos(venta.precio)}</div>
           <span class="etiqueta ${est.clase}">${est.nombre}</span></div>
         </div>
+        ${bloqueCostos(venta, lista)}
       </div>`;
 
     if (venta.estado === 'por_preparar') {
@@ -508,6 +509,22 @@
     });
   }
 
+  /** Precio, costo de producción y ganancia de una venta. */
+  function bloqueCostos(venta, lista) {
+    const preparada = venta.estado !== 'por_preparar';
+    const costo = preparada ? venta.costo || 0 : lista.costo;
+    const ganancia = venta.precio - costo;
+    const incompleto = !preparada && lista.sinCosto.length;
+    return `
+      <div class="costos">
+        <div><div class="t">Precio</div><div class="v">${pesos(venta.precio)}</div></div>
+        <div><div class="t">${preparada ? 'Costo' : 'Costo aprox.'}</div><div class="v">${costo ? pesos(costo) : '—'}</div></div>
+        <div><div class="t">Ganancia</div><div class="v ${ganancia < 0 ? 'neg' : ''}" style="color:${ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${costo ? pesos(ganancia) : '—'}</div></div>
+      </div>
+      ${incompleto ? `<p class="ayuda">Sin costo registrado: ${lista.sinCosto.map(esc).join(', ')}. Agrégalo en Inventario para ver la ganancia exacta.</p>` : ''}
+      ${preparada && !venta.costo ? '<p class="ayuda">Esta loción se preparó antes de registrar costos.</p>' : ''}`;
+  }
+
   function hojaEditarVenta(venta) {
     const puedeCambiarTamano = venta.estado === 'por_preparar';
     abrirHoja(`
@@ -547,6 +564,10 @@
 
   // ---------- Inventario ----------
   let filtroEsencias = '';
+  const nombreInsumo = i => (i.codigo ? i.codigo + ' · ' : '') + i.nombre;
+  const porUnidad = u => (u === 'und' ? 'unidad' : u);
+  const costoTxt = i => (i.costo_unitario > 0 ? `${pesos(i.costo_unitario)} por ${porUnidad(i.unidad)}` : 'sin costo');
+
   async function vistaInventario() {
     pintar('<p class="cargando">Cargando inventario…</p>', 'Inventario');
     let insumos;
@@ -558,62 +579,153 @@
     const alcanzaTxt = i => {
       if (!i.alcanza) return '';
       const partes = Object.entries(i.alcanza).filter(([, n]) => n !== null).map(([ml, n]) => `${ml}ml: ${n}`);
-      return partes.length ? `Alcanza para · ${partes.join(' · ')}` : 'Configura la receta para ver cuánto alcanza';
+      return partes.length ? `Alcanza · ${partes.join(' · ')}` : '';
     };
     const fila = i => `
-      <button class="fila" data-id="${i.id}">
+      <div class="fila" data-id="${i.id}" role="button" tabindex="0">
         <div>
-          <div class="principal">${esc((i.codigo ? i.codigo + ' · ' : '') + i.nombre)} ${i.por_reponer ? '<span class="etiqueta rojo">Reponer</span>' : ''}</div>
-          <div class="sec">${alcanzaTxt(i)}</div>
+          <div class="principal">${esc(nombreInsumo(i))} ${i.por_reponer ? '<span class="etiqueta rojo">Reponer</span>' : ''}</div>
+          <div class="sec">${[alcanzaTxt(i), costoTxt(i)].filter(Boolean).join(' · ')}</div>
         </div>
         <div class="der"><div class="cant ${i.cantidad < 0 || i.por_reponer ? 'baja' : ''}">${cant(i.cantidad, i.unidad)}</div>
-        ${i.minimo > 0 ? `<div class="sec">mín. ${cant(i.minimo, i.unidad)}</div>` : ''}</div>
-      </button>`;
+          <button type="button" class="mini" data-compra="${i.id}">+ Compra</button></div>
+      </div>`;
     const basicos = insumos.filter(i => NOMBRES_BASICOS[i.tipo]);
     const frascos = insumos.filter(i => i.tipo === 'frasco');
     const esencias = insumos.filter(i => i.tipo === 'esencia');
     const reponer = insumos.filter(i => i.por_reponer || i.cantidad < 0);
     pintar(`
-      ${reponer.length ? `<div class="alerta">Por reponer: ${reponer.map(i => esc(i.nombre)).join(', ')}</div>` : ''}
+      <div class="acciones" style="margin-top:0"><button class="btn oro grande" id="compra">+ Registrar compra</button></div>
+      ${reponer.length ? `<div class="alerta" style="margin-top:12px">Por reponer: ${reponer.map(i => esc(i.nombre)).join(', ')}</div>` : ''}
       <h2>Alcohol, fijador y potenciador</h2>
       <div class="lista">${basicos.map(fila).join('')}</div>
       <h2>Frascos</h2>
       <div class="lista">${frascos.map(fila).join('')}</div>
       <h2>Esencias (${esencias.length})</h2>
+      <div class="acciones" style="margin:0 0 10px"><button class="btn" id="cargar">+ Cargar esencias que ya tengo</button></div>
       <input id="filtro" placeholder="Buscar esencia…" value="${esc(filtroEsencias)}" autocomplete="off">
-      <div class="lista" id="esencias" style="margin-top:8px"></div>
-      <div class="acciones"><button class="btn oro" id="agregar">+ Agregar esencia</button></div>`, 'Inventario');
+      <div class="lista" id="esencias" style="margin-top:8px"></div>`, 'Inventario');
     const $esencias = document.getElementById('esencias');
     const pintarEsencias = () => {
       const t = normal(filtroEsencias);
       const vis = esencias.filter(e => !t || normal(e.nombre).includes(t) || normal(e.codigo).includes(t));
       $esencias.innerHTML = vis.map(fila).join('') ||
-        `<p class="vacio">${esencias.length ? 'Ninguna coincide.' : 'Aún no hay esencias. Agrégalas con el botón de abajo o se crean solas al registrar una venta.'}</p>`;
+        `<p class="vacio">${esencias.length ? 'Ninguna coincide.' : 'Aún no hay esencias. Cárgalas con el botón de arriba.'}</p>`;
     };
     pintarEsencias();
     document.getElementById('filtro').addEventListener('input', e => {
       filtroEsencias = e.target.value;
       pintarEsencias();
     });
+    const porId = id => insumos.find(i => i.id === Number(id));
     $vista.onclick = e => {
-      const b = e.target.closest('.fila[data-id]');
-      if (b) hojaInsumo(insumos.find(i => i.id === Number(b.dataset.id)));
+      const compra = e.target.closest('[data-compra]');
+      if (compra) return hojaCompra(insumos, { insumo: porId(compra.dataset.compra) });
+      const f = e.target.closest('.fila[data-id]');
+      if (f) hojaInsumo(porId(f.dataset.id), insumos);
     };
-    document.getElementById('agregar').addEventListener('click', () => hojaNuevaEsencia(insumos));
+    document.getElementById('compra').addEventListener('click', () => hojaCompra(insumos));
+    document.getElementById('cargar').addEventListener('click', () => hojaCompra(insumos, { soloEsencia: true }));
   }
 
-  async function hojaInsumo(i) {
+  /**
+   * Registrar una compra (o cargar lo que ya se tenía). Con "Guardar y agregar otra"
+   * el formulario se queda abierto para seguir cargando, conservando el proveedor.
+   */
+  async function hojaCompra(insumos, { insumo = null, soloEsencia = false, proveedor = '' } = {}) {
+    await cargarCatalogo();
+    let elegido = insumo;
+    const fijos = insumos.filter(i => i.tipo !== 'esencia');
+    abrirHoja(`
+      <button class="cerrar" aria-label="Cerrar">×</button>
+      <h3>${soloEsencia ? 'Cargar esencia que ya tengo' : 'Registrar compra'}</h3>
+      <form id="fcomp">
+        <label>${soloEsencia ? 'Esencia' : '¿Qué compraste?'}</label>
+        ${insumo
+          ? `<div class="elegida"><div class="principal">${esc(nombreInsumo(insumo))}</div><div class="sec">Tienes ${cant(insumo.cantidad, insumo.unidad)}</div></div>`
+          : `${soloEsencia ? '' : `<div class="chips" id="fijos">${fijos.map(i => `<button type="button" data-id="${i.id}">${esc(i.nombre.replace('Frasco ', 'Frasco '))}</button>`).join('')}</div>
+             <p class="ayuda" style="margin:12px 0 6px">o una esencia:</p>`}
+             <div id="busc"></div>`}
+        <div class="grid2">
+          <div><label for="cantidad">Cantidad (<span id="uni">${insumo ? insumo.unidad : 'g'}</span>)</label>
+            <input id="cantidad" inputmode="decimal" required placeholder="Ej. 100"></div>
+          <div><label for="costo">${soloEsencia ? 'Cuánto pagaste (opcional)' : 'Cuánto pagaste en total'}</label>
+            <input id="costo" inputmode="numeric" placeholder="$"></div>
+        </div>
+        <label for="proveedor">Proveedor (opcional)</label>
+        <input id="proveedor" maxlength="120" value="${esc(proveedor)}" autocomplete="off">
+        <p class="error" id="err" hidden></p>
+        <div class="acciones">
+          ${insumo ? '' : '<button class="btn oro" value="otra">Guardar y agregar otra</button>'}
+          <button class="btn ${insumo ? 'oro' : ''}" value="fin">Guardar${insumo ? '' : ' y cerrar'}</button>
+        </div>
+      </form>`);
+    const f = document.getElementById('fcomp');
+    const $uni = document.getElementById('uni');
+    const $busc = document.getElementById('busc');
+    const $fijos = document.getElementById('fijos');
+    const montarBuscador = () => buscadorEsencia($busc, insumos, e => {
+      elegido = e;
+      if (e) {
+        $uni.textContent = 'g';
+        $fijos?.querySelectorAll('button').forEach(b => b.classList.remove('activo'));
+      }
+    });
+    if ($busc) montarBuscador();
+    $fijos?.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      elegido = insumos.find(i => i.id === Number(b.dataset.id));
+      $fijos.querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+      $uni.textContent = elegido.unidad;
+      montarBuscador();
+      f.cantidad.focus();
+    }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const accion = e.submitter?.value || 'fin';
+      const err = document.getElementById('err');
+      const mostrar = m => {
+        err.textContent = m;
+        err.hidden = false;
+      };
+      if (!elegido) return mostrar(soloEsencia ? 'Elige o escribe la esencia.' : 'Elige qué compraste.');
+      if (!f.cantidad.value.trim()) return mostrar('Escribe la cantidad.');
+      const datos = {
+        cantidad: f.cantidad.value.trim(),
+        costo: f.costo.value.replace(/[^\d]/g, ''),
+        proveedor: f.proveedor.value,
+      };
+      f.querySelectorAll('button').forEach(b => (b.disabled = true));
+      try {
+        if (elegido.id) {
+          await api('POST', `/insumos/${elegido.id}/movimiento`, { tipo: 'compra', ...datos });
+        } else {
+          await api('POST', '/insumos', { nombre: elegido.nombre, codigo: elegido.codigo, ...datos });
+        }
+        aviso(`${elegido.nombre}: +${cant(datos.cantidad, elegido.unidad || 'g')}`);
+        if (accion === 'otra') {
+          const { insumos: nuevos } = await api('GET', '/insumos');
+          if (location.hash === '#inventario') vistaInventario();
+          hojaCompra(nuevos, { soloEsencia, proveedor: datos.proveedor });
+        } else {
+          cerrarHoja();
+          if (location.hash === '#inventario') vistaInventario();
+        }
+      } catch (e2) {
+        mostrar(e2.message);
+        f.querySelectorAll('button').forEach(b => (b.disabled = false));
+      }
+    });
+  }
+
+  async function hojaInsumo(i, insumos) {
     const esEsencia = i.tipo === 'esencia';
     const esBasico = !!NOMBRES_BASICOS[i.tipo];
     abrirHoja(`
       <button class="cerrar" aria-label="Cerrar">×</button>
-      <h3>${esc((i.codigo ? i.codigo + ' · ' : '') + i.nombre)}</h3>
-      <div class="sec">Tienes <strong class="cant ${i.cantidad < 0 ? 'baja' : ''}">${cant(i.cantidad, i.unidad)}</strong></div>
+      <h3>${esc(nombreInsumo(i))}</h3>
+      <div class="sec">Tienes <strong class="cant ${i.cantidad < 0 ? 'baja' : ''}">${cant(i.cantidad, i.unidad)}</strong> · Costo promedio: <strong>${costoTxt(i)}</strong></div>
+      <div class="acciones"><button class="btn oro" id="comprar">+ Registrar compra</button></div>
 
-      <form id="fc">
-        <label for="compra">Sumar compra (${i.unidad})</label>
-        <div class="grid2"><input id="compra" inputmode="decimal" placeholder="Ej. 100"><button class="btn oro">Sumar</button></div>
-      </form>
       <form id="fa">
         <label for="real">Corregir: cantidad real que tienes (${i.unidad})</label>
         <div class="grid2"><input id="real" inputmode="decimal" placeholder="${num(i.cantidad)}"><button class="btn">Corregir</button></div>
@@ -627,8 +739,13 @@
         ${esBasico ? `<label for="unidad">Unidad</label>
           <select id="unidad"><option value="ml" ${i.unidad === 'ml' ? 'selected' : ''}>Mililitros (ml)</option>
           <option value="g" ${i.unidad === 'g' ? 'selected' : ''}>Gramos (g)</option></select>` : ''}
-        <label for="minimo">Avisarme cuando queden (${i.unidad}) o menos</label>
-        <input id="minimo" inputmode="decimal" value="${i.minimo || ''}" placeholder="0 = sin aviso">
+        <div class="grid2">
+          <div><label for="minimo">Avisar con (${i.unidad}) o menos</label>
+            <input id="minimo" inputmode="decimal" value="${i.minimo || ''}" placeholder="0 = sin aviso"></div>
+          <div><label for="cu">Costo por ${porUnidad(i.unidad)} ($)</label>
+            <input id="cu" inputmode="decimal" value="${i.costo_unitario ? Math.round(i.costo_unitario * 100) / 100 : ''}" placeholder="0"></div>
+        </div>
+        <p class="ayuda">El costo se calcula solo con cada compra. Cámbialo a mano solo si lo que ya tenías no tiene costo.</p>
         <div class="acciones"><button class="btn">Guardar datos</button>
         ${esEsencia ? '<button type="button" class="btn peligro" id="quitar">Quitar esencia del inventario</button>' : ''}</div>
       </form>
@@ -640,15 +757,7 @@
       aviso(msg);
       await vistaInventario();
     };
-    document.getElementById('fc').addEventListener('submit', async e => {
-      e.preventDefault();
-      try {
-        await api('POST', `/insumos/${i.id}/movimiento`, { tipo: 'compra', cantidad: e.target.compra.value });
-        recargar('Compra sumada al inventario');
-      } catch (e2) {
-        fallo(e2);
-      }
-    });
+    document.getElementById('comprar').addEventListener('click', () => hojaCompra(insumos, { insumo: i }));
     document.getElementById('fa').addEventListener('submit', async e => {
       e.preventDefault();
       if (e.target.real.value === '') return;
@@ -662,7 +771,7 @@
     document.getElementById('fd').addEventListener('submit', async e => {
       e.preventDefault();
       const f = e.target;
-      const datos = { minimo: f.minimo.value || 0 };
+      const datos = { minimo: f.minimo.value || 0, costo_unitario: f.cu.value.trim() || 0 };
       if (esEsencia) Object.assign(datos, { codigo: f.codigo.value, nombre: f.nombre.value });
       if (esBasico) datos.unidad = f.unidad.value;
       try {
@@ -687,54 +796,98 @@
       const motivos = { preparacion: 'Preparación', deshacer: 'Deshacer', compra: 'Compra', ajuste: 'Corrección' };
       const $h = document.getElementById('hist');
       if ($h) {
-        $h.innerHTML = movimientos.map(m => `<div><span>${fechaCorta(m.fecha)} · ${motivos[m.motivo]}${m.tamano_ml ? ` ${m.tamano_ml} ml` : ''}${m.nota ? ' · ' + esc(m.nota) : ''}</span>
-          <span class="${m.delta < 0 ? 'cant baja' : 'cant'}">${m.delta > 0 ? '+' : ''}${cant(m.delta, i.unidad)}</span></div>`).join('') || 'Sin movimientos todavía.';
+        $h.innerHTML = movimientos.map(m => {
+          const detalle = [
+            m.tamano_ml ? `${m.tamano_ml} ml` : '',
+            m.motivo === 'compra' && m.costo !== null ? pesos(m.costo) : '',
+            m.proveedor ? esc(m.proveedor) : '',
+            m.nota ? esc(m.nota) : '',
+          ].filter(Boolean).join(' · ');
+          return `<div><span>${fechaCorta(m.fecha)} · ${motivos[m.motivo]}${detalle ? ' · ' + detalle : ''}</span>
+            <span class="${m.delta < 0 ? 'cant baja' : 'cant'}">${m.delta > 0 ? '+' : ''}${cant(m.delta, i.unidad)}</span></div>`;
+        }).join('') || 'Sin movimientos todavía.';
       }
     } catch {
       /* el historial es opcional */
     }
   }
 
-  async function hojaNuevaEsencia(insumos) {
-    await cargarCatalogo();
-    let elegida = null;
-    abrirHoja(`
-      <button class="cerrar" aria-label="Cerrar">×</button>
-      <h3>Agregar esencia</h3>
-      <form id="fn">
-        <label>Esencia</label>
-        <div id="buscador"></div>
-        <div class="grid2">
-          <div><label for="cantidad">Cantidad que tienes (g)</label><input id="cantidad" inputmode="decimal" placeholder="0"></div>
-          <div><label for="minimo">Avisar con (g) o menos</label><input id="minimo" inputmode="decimal" placeholder="0"></div>
-        </div>
-        <p class="error" id="err" hidden></p>
-        <div class="acciones"><button class="btn oro">Agregar al inventario</button></div>
-      </form>`);
-    buscadorEsencia(document.getElementById('buscador'), insumos, e => (elegida = e));
-    document.getElementById('fn').addEventListener('submit', async e => {
-      e.preventDefault();
-      const err = document.getElementById('err');
-      if (!elegida) {
-        err.textContent = 'Elige o escribe la esencia.';
-        err.hidden = false;
-        return;
-      }
-      if (elegida.id) {
-        err.textContent = 'Esa esencia ya está en el inventario. Tócala en la lista para sumar una compra.';
-        err.hidden = false;
-        return;
-      }
-      try {
-        await api('POST', '/insumos', { nombre: elegida.nombre, codigo: elegida.codigo, cantidad: e.target.cantidad.value || 0, minimo: e.target.minimo.value || 0 });
-        cerrarHoja();
-        aviso('Esencia agregada');
-        vistaInventario();
-      } catch (e2) {
-        err.textContent = e2.message;
-        err.hidden = false;
-      }
-    });
+  // ---------- Resumen ----------
+  const nombreMes = m => {
+    const [a, mm] = m.split('-').map(Number);
+    const t = new Date(a, mm - 1, 15).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+
+  async function vistaResumen(mesParam) {
+    const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : null;
+    pintar('<p class="cargando">Calculando…</p>', 'Resumen');
+    let d;
+    try {
+      d = await api('GET', `/resumen${mes ? '?mes=' + mes : ''}`);
+    } catch (e) {
+      return fallo(e);
+    }
+    const v = d.ventas;
+    const margen = v.total > 0 ? Math.round((v.ganancia / v.total) * 100) : 0;
+    const maxTop = Math.max(1, ...d.top.map(t => t.n));
+    const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
+    pintar(`
+      <div class="selector-mes">
+        <button class="${mes ? '' : 'activo'}" data-mes="">General</button>
+        ${d.porMes.map(m => `<button class="${m.mes === mes ? 'activo' : ''}" data-mes="${m.mes}">${nombreMes(m.mes)}</button>`).join('')}
+      </div>
+      <h2>${mes ? nombreMes(mes) : 'Todo el tiempo'}</h2>
+      <div class="kpis">
+        <div class="kpi destacado"><div class="t">Ganancia</div>
+          <div class="v ${v.ganancia < 0 ? 'neg' : ''}">${pesos(v.ganancia)}</div>
+          <div class="s">${v.total > 0 ? `Margen ${margen}% sobre las ventas` : 'Aún no hay lociones preparadas en este período'}</div></div>
+        <div class="kpi"><div class="t">Ventas</div><div class="v">${pesos(v.total)}</div><div class="s">${v.n} ${v.n === 1 ? 'loción' : 'lociones'}</div></div>
+        <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">insumos y frascos</div></div>
+        <div class="kpi"><div class="t">Compras de insumos</div><div class="v">${pesos(d.compras.total)}</div><div class="s">${d.compras.n} ${d.compras.n === 1 ? 'compra' : 'compras'} con costo</div></div>
+        <div class="kpi"><div class="t">Pendientes</div><div class="v">${d.pendientes.n}</div><div class="s">por preparar · ${pesos(d.pendientes.total)}</div></div>
+      </div>
+      ${v.sin_costo ? `<p class="ayuda">${v.sin_costo} ${v.sin_costo === 1 ? 'loción no tiene' : 'lociones no tienen'} costo registrado (se prepararon sin costos en el inventario), así que la ganancia real es algo menor.</p>` : ''}
+
+      <h2>Más vendidas</h2>
+      ${d.top.length ? `<div class="lista">${d.top.map((t, n) => `
+        <div class="tarjeta" style="margin:0;padding:11px 14px">
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <span><strong>${n + 1}.</strong> ${esc(nombreInsumo(t))}</span>
+            <span class="sec">${t.n} · ${pesos(t.total)}</span>
+          </div>
+          <div class="barra-top" style="width:${Math.round((t.n / maxTop) * 100)}%"></div>
+        </div>`).join('')}</div>` : '<p class="vacio">Sin ventas en este período.</p>'}
+
+      <h2>Por tamaño</h2>
+      <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+        ${tamanos.map(t => `<div class="kpi"><div class="t">${t.tamano_ml} ml</div><div class="v">${t.n}</div><div class="s">${pesos(t.total)}</div></div>`).join('')}
+      </div>
+
+      <h2>Inventario</h2>
+      <div class="kpi"><div class="t">Valor de lo que tienes en bodega</div><div class="v">${pesos(d.inventario.valor)}</div>
+        <div class="s">según el costo promedio de cada insumo</div></div>
+      ${d.inventario.reponer.length ? `<div class="alerta" style="margin-top:10px"><strong>Por reponer:</strong>
+        ${d.inventario.reponer.map(r => `${esc(nombreInsumo(r))} (${cant(r.cantidad, r.unidad)})`).join(', ')}</div>` : ''}
+      ${d.inventario.pocasPopulares.length ? `<div class="alerta info" style="margin-top:10px"><strong>Se venden mucho y queda poco:</strong>
+        ${d.inventario.pocasPopulares.map(e => `${esc(nombreInsumo(e))} (alcanza para ${e.alcanza} de 50 ml)`).join(', ')}</div>` : ''}
+
+      ${mes ? '' : `
+        <h2>Mes a mes</h2>
+        <div class="tarjeta" style="overflow-x:auto">
+          <table class="tabla">
+            <thead><tr><th>Mes</th><th>Ventas</th><th>Costo</th><th>Ganancia</th><th>Compras</th></tr></thead>
+            <tbody>${d.porMes.map(m => `<tr data-mes="${m.mes}" style="cursor:pointer">
+              <td>${nombreMes(m.mes)}<div class="sec">${m.n} lociones</div></td>
+              <td>${pesos(m.total)}</td><td>${pesos(m.costo)}</td>
+              <td style="color:${m.ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.ganancia)}</td>
+              <td>${pesos(m.compras)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`}`, 'Resumen');
+    $vista.onclick = e => {
+      const b = e.target.closest('[data-mes]');
+      if (b) location.hash = b.dataset.mes ? `#resumen/${b.dataset.mes}` : '#resumen';
+    };
   }
 
   // ---------- Recetas ----------

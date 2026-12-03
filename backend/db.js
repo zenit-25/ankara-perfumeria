@@ -80,6 +80,19 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS ix_mov_insumo ON movimientos(insumo_id, fecha);
 `);
 
+// Migraciones: columnas agregadas después (no borran datos existentes).
+function agregarColumna(tabla, columna, definicion) {
+  const existe = db.prepare(`PRAGMA table_info(${tabla})`).all().some(c => c.name === columna);
+  if (!existe) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`);
+}
+// Costo promedio por unidad (g, ml o und) de lo que hay en inventario.
+agregarColumna('insumos', 'costo_unitario', 'REAL NOT NULL DEFAULT 0');
+// En compras: cuánto se pagó en total y a quién. En preparaciones: costo de lo gastado.
+agregarColumna('movimientos', 'costo', 'REAL');
+agregarColumna('movimientos', 'proveedor', 'TEXT');
+// Costo de producción de la loción, guardado al prepararla.
+agregarColumna('ventas', 'costo', 'REAL');
+
 // Datos iniciales (solo se crean si no existen).
 const insertarBasico = db.prepare(
   `INSERT OR IGNORE INTO insumos (tipo, nombre, unidad, tamano_ml) VALUES (?, ?, ?, ?)`,

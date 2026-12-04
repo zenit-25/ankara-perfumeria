@@ -217,6 +217,14 @@ textarea { min-height: 70px; resize: vertical; }
 .costos .t { font-size: .76rem; color: var(--suave); }
 .costos .v { font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Otros gastos e ingresos */
+#cats button { font-size: .84rem; font-weight: 600; padding: 11px 4px; }
+.historial.tarjeta div { align-items: center; gap: 10px; }
+.mini-borrar {
+  margin-left: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--borde);
+  background: transparent; color: var(--suave); cursor: pointer; line-height: 1; font-size: 1rem;
+}
+
 @media (min-width: 760px) {
   .flotante { right: calc(50% - 340px); }
 }

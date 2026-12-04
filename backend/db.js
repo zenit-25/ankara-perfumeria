@@ -78,6 +78,20 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS ix_mov_venta ON movimientos(venta_id);
   CREATE INDEX IF NOT EXISTS ix_mov_insumo ON movimientos(insumo_id, fecha);
+
+  -- Dinero que entra o sale fuera de las ventas y las compras de insumos:
+  -- empaques (bolsas, tela, cinta, etiquetas, tinta…), envíos, ingresos anteriores, etc.
+  CREATE TABLE IF NOT EXISTS caja (
+    id INTEGER PRIMARY KEY,
+    fecha TEXT NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('gasto','ingreso')),
+    categoria TEXT NOT NULL,
+    descripcion TEXT,
+    monto REAL NOT NULL CHECK (monto > 0),
+    proveedor TEXT,
+    creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS ix_caja_fecha ON caja(fecha);
 `);
 
 // Migraciones: columnas agregadas después (no borran datos existentes).

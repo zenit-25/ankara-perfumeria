@@ -819,16 +819,105 @@
     return t.charAt(0).toUpperCase() + t.slice(1);
   };
 
+  const CATEGORIAS = {
+    gasto: ['Bolsas / tela', 'Cinta', 'Papel y etiquetas', 'Tinta', 'Envíos', 'Publicidad'],
+    ingreso: ['Ventas anteriores', 'Saldo inicial'],
+  };
+
+  // Registrar un gasto (empaques, envíos…) o un ingreso que no es una venta del panel.
+  async function hojaCaja(tipo, { categoria = '', fecha = hoy() } = {}) {
+    let usadas = [];
+    try {
+      usadas = (await api('GET', `/caja?tipo=${tipo}&mes=${hoy().slice(0, 7)}`)).categorias; // todas las usadas
+    } catch {
+      /* sin sugerencias */
+    }
+    const base = CATEGORIAS[tipo];
+    const extra = usadas.filter(c => c.tipo === tipo && !base.includes(c.categoria)).map(c => c.categoria);
+    const opciones = [...base, ...extra];
+    const esGasto = tipo === 'gasto';
+    abrirHoja(`
+      <button class="cerrar" aria-label="Cerrar">×</button>
+      <h3>${esGasto ? 'Registrar gasto' : 'Registrar ingreso'}</h3>
+      <p class="ayuda" style="margin-top:0">${esGasto
+        ? 'Lo que no es esencia, alcohol, fijador, potenciador ni frascos: bolsas, tela, cinta, papel, tinta, envíos…'
+        : 'Dinero que entró y no está como venta en el panel, por ejemplo lo que vendiste antes de empezar a usarlo.'}</p>
+      <form id="fcaja">
+        <label>Categoría</label>
+        <div class="chips" id="cats">
+          ${opciones.map(c => `<button type="button" data-c="${esc(c)}" class="${c === categoria ? 'activo' : ''}">${esc(c)}</button>`).join('')}
+          <button type="button" data-c="" class="${categoria && !opciones.includes(categoria) ? 'activo' : ''}">Otro…</button>
+        </div>
+        <input id="catotra" maxlength="60" placeholder="Escribe la categoría" ${categoria && !opciones.includes(categoria) ? `value="${esc(categoria)}"` : 'hidden'} style="margin-top:8px">
+        <div class="grid2">
+          <div><label for="monto">${esGasto ? 'Cuánto pagaste' : 'Cuánto entró'}</label>
+            <input id="monto" inputmode="numeric" required placeholder="$"></div>
+          <div><label for="fecha">Fecha</label><input id="fecha" type="date" value="${esc(fecha)}" max="${hoy()}" required></div>
+        </div>
+        <label for="descripcion">Detalle (opcional)</label>
+        <input id="descripcion" maxlength="200" placeholder="${esGasto ? 'Ej. 2 metros de tela, 50 etiquetas' : 'Ej. ventas de noviembre'}">
+        ${esGasto ? '<label for="proveedor">Proveedor (opcional)</label><input id="proveedor" maxlength="120" autocomplete="off">' : ''}
+        <p class="error" id="err" hidden></p>
+        <div class="acciones">
+          <button class="btn oro" value="otra">Guardar y agregar otro</button>
+          <button class="btn" value="fin">Guardar y cerrar</button>
+        </div>
+      </form>`);
+    const f = document.getElementById('fcaja');
+    const $otra = document.getElementById('catotra');
+    let elegida = categoria;
+    document.getElementById('cats').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      document.querySelectorAll('#cats button').forEach(x => x.classList.toggle('activo', x === b));
+      elegida = b.dataset.c;
+      $otra.hidden = !!elegida;
+      (elegida ? f.monto : $otra).focus();
+    });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const accion = e.submitter?.value || 'fin';
+      const err = document.getElementById('err');
+      const mostrar = m => {
+        err.textContent = m;
+        err.hidden = false;
+      };
+      const cat = elegida || $otra.value.trim();
+      if (!cat) return mostrar('Elige o escribe la categoría.');
+      const monto = f.monto.value.replace(/[^\d]/g, '');
+      if (!monto || Number(monto) <= 0) return mostrar('Escribe el valor.');
+      f.querySelectorAll('button').forEach(b => (b.disabled = true));
+      try {
+        await api('POST', '/caja', {
+          tipo, categoria: cat, monto, fecha: f.fecha.value,
+          descripcion: f.descripcion.value, proveedor: f.proveedor?.value,
+        });
+        aviso(`${esGasto ? 'Gasto' : 'Ingreso'} guardado: ${pesos(monto)}`);
+        if (location.hash.startsWith('#resumen')) vistaResumen(location.hash.split('/')[1]);
+        if (accion === 'otra') hojaCaja(tipo, { categoria: cat, fecha: f.fecha.value });
+        else cerrarHoja();
+      } catch (e2) {
+        mostrar(e2.message);
+        f.querySelectorAll('button').forEach(b => (b.disabled = false));
+      }
+    });
+  }
+
   async function vistaResumen(mesParam) {
     const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : null;
     pintar('<p class="cargando">Calculando…</p>', 'Resumen');
-    let d;
+    let d, registros;
     try {
-      d = await api('GET', `/resumen${mes ? '?mes=' + mes : ''}`);
+      [d, { registros }] = await Promise.all([
+        api('GET', `/resumen${mes ? '?mes=' + mes : ''}`),
+        api('GET', `/caja${mes ? '?mes=' + mes : ''}`),
+      ]);
     } catch (e) {
       return fallo(e);
     }
     const v = d.ventas;
+    const o = d.otros;
+    const din = d.dinero;
     const margen = v.total > 0 ? Math.round((v.ganancia / v.total) * 100) : 0;
     const maxTop = Math.max(1, ...d.top.map(t => t.n));
     const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
@@ -837,17 +926,43 @@
         <button class="${mes ? '' : 'activo'}" data-mes="">General</button>
         ${d.porMes.map(m => `<button class="${m.mes === mes ? 'activo' : ''}" data-mes="${m.mes}">${nombreMes(m.mes)}</button>`).join('')}
       </div>
+      <div class="acciones fila2" style="margin-top:0;margin-bottom:6px">
+        <button class="btn" data-caja="gasto">− Registrar gasto</button>
+        <button class="btn" data-caja="ingreso">+ Registrar ingreso</button>
+      </div>
       <h2>${mes ? nombreMes(mes) : 'Todo el tiempo'}</h2>
       <div class="kpis">
         <div class="kpi destacado"><div class="t">Ganancia</div>
           <div class="v ${v.ganancia < 0 ? 'neg' : ''}">${pesos(v.ganancia)}</div>
-          <div class="s">${v.total > 0 ? `Margen ${margen}% sobre las ventas` : 'Aún no hay lociones preparadas en este período'}</div></div>
+          <div class="s">${v.total > 0 ? `Margen ${margen}% · ventas − costo de lo vendido − otros gastos` : 'Aún no hay lociones preparadas en este período'}</div></div>
         <div class="kpi"><div class="t">Ventas</div><div class="v">${pesos(v.total)}</div><div class="s">${v.n} ${v.n === 1 ? 'loción' : 'lociones'}</div></div>
-        <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">insumos y frascos</div></div>
-        <div class="kpi"><div class="t">Compras de insumos</div><div class="v">${pesos(d.compras.total)}</div><div class="s">${d.compras.n} ${d.compras.n === 1 ? 'compra' : 'compras'} con costo</div></div>
+        <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">esencias, insumos y frascos</div></div>
+        <div class="kpi"><div class="t">Otros gastos</div><div class="v">${pesos(o.gastos)}</div><div class="s">bolsas, cinta, etiquetas…</div></div>
         <div class="kpi"><div class="t">Pendientes</div><div class="v">${d.pendientes.n}</div><div class="s">por preparar · ${pesos(d.pendientes.total)}</div></div>
       </div>
       ${v.sin_costo ? `<p class="ayuda">${v.sin_costo} ${v.sin_costo === 1 ? 'loción no tiene' : 'lociones no tienen'} costo registrado (se prepararon sin costos en el inventario), así que la ganancia real es algo menor.</p>` : ''}
+
+      <h2>Dinero que entró y salió</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="t">Entró</div><div class="v" style="color:var(--verde)">${pesos(din.entro)}</div>
+          <div class="s">ventas${o.ingresos ? ` + ${pesos(o.ingresos)} otros ingresos` : ''}</div></div>
+        <div class="kpi"><div class="t">Salió</div><div class="v" style="color:var(--rojo)">${pesos(din.salio)}</div>
+          <div class="s">${pesos(d.compras.total)} insumos + ${pesos(o.gastos)} otros</div></div>
+        <div class="kpi destacado"><div class="t">Balance</div><div class="v ${din.balance < 0 ? 'neg' : ''}">${pesos(din.balance)}</div>
+          <div class="s">todo lo que entró menos todo lo que salió</div></div>
+      </div>
+
+      <h2>Otros gastos e ingresos</h2>
+      ${o.porCategoria.length ? `<div class="tarjeta">${o.porCategoria.map(c => `
+        <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0">
+          <span>${esc(c.categoria)} <span class="sec">· ${c.n}</span></span>
+          <strong style="color:${c.tipo === 'gasto' ? 'var(--rojo)' : 'var(--verde)'}">${c.tipo === 'gasto' ? '−' : '+'}${pesos(c.total)}</strong>
+        </div>`).join('')}</div>` : ''}
+      ${registros.length ? `<div class="historial tarjeta">${registros.map(r => `
+        <div><span>${fechaCorta(r.fecha)} · ${esc(r.categoria)}${r.descripcion ? ' · ' + esc(r.descripcion) : ''}${r.proveedor ? ' · ' + esc(r.proveedor) : ''}</span>
+          <span style="white-space:nowrap"><strong style="color:${r.tipo === 'gasto' ? 'var(--rojo)' : 'var(--verde)'}">${r.tipo === 'gasto' ? '−' : '+'}${pesos(r.monto)}</strong>
+          <button class="mini-borrar" data-borrar="${r.id}" aria-label="Borrar">×</button></span></div>`).join('')}</div>`
+        : '<p class="vacio">Nada registrado en este período.</p>'}
 
       <h2>Más vendidas</h2>
       ${d.top.length ? `<div class="lista">${d.top.map((t, n) => `
@@ -876,15 +991,31 @@
         <h2>Mes a mes</h2>
         <div class="tarjeta" style="overflow-x:auto">
           <table class="tabla">
-            <thead><tr><th>Mes</th><th>Ventas</th><th>Costo</th><th>Ganancia</th><th>Compras</th></tr></thead>
+            <thead><tr><th>Mes</th><th>Ventas</th><th>Costo</th><th>Otros gastos</th><th>Ganancia</th><th>Balance</th></tr></thead>
             <tbody>${d.porMes.map(m => `<tr data-mes="${m.mes}" style="cursor:pointer">
               <td>${nombreMes(m.mes)}<div class="sec">${m.n} lociones</div></td>
-              <td>${pesos(m.total)}</td><td>${pesos(m.costo)}</td>
+              <td>${pesos(m.total)}</td><td>${pesos(m.costo)}</td><td>${pesos(m.gastos)}</td>
               <td style="color:${m.ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.ganancia)}</td>
-              <td>${pesos(m.compras)}</td></tr>`).join('')}</tbody>
+              <td style="color:${m.balance < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.balance)}</td></tr>`).join('')}</tbody>
           </table>
+          <p class="ayuda">Balance = ventas + otros ingresos − compras de insumos − otros gastos.</p>
         </div>`}`, 'Resumen');
-    $vista.onclick = e => {
+    $vista.onclick = async e => {
+      const caja = e.target.closest('[data-caja]');
+      if (caja) return hojaCaja(caja.dataset.caja);
+      const borrar = e.target.closest('[data-borrar]');
+      if (borrar) {
+        const r = registros.find(x => x.id === Number(borrar.dataset.borrar));
+        if (!r || !confirm(`¿Borrar ${r.tipo === 'gasto' ? 'el gasto' : 'el ingreso'} "${r.categoria}" de ${pesos(r.monto)}?`)) return;
+        try {
+          await api('DELETE', `/caja/${r.id}`);
+          aviso('Registro borrado');
+          vistaResumen(mes);
+        } catch (e2) {
+          fallo(e2);
+        }
+        return;
+      }
       const b = e.target.closest('[data-mes]');
       if (b) location.hash = b.dataset.mes ? `#resumen/${b.dataset.mes}` : '#resumen';
     };

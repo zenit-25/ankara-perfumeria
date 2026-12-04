@@ -533,6 +533,22 @@ const rq = {
     `SELECT substr(date(fecha, '-5 hours'), 1, 7) AS mes, SUM(costo) AS total
      FROM movimientos WHERE motivo = 'compra' AND costo IS NOT NULL GROUP BY mes`,
   ),
+  caja: db.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) AS gastos,
+            COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto END), 0) AS ingresos
+     FROM caja WHERE (:mes IS NULL OR substr(fecha, 1, 7) = :mes)`,
+  ),
+  cajaPorCategoria: db.prepare(
+    `SELECT tipo, categoria, COUNT(*) AS n, SUM(monto) AS total FROM caja
+     WHERE (:mes IS NULL OR substr(fecha, 1, 7) = :mes)
+     GROUP BY tipo, categoria ORDER BY tipo, total DESC`,
+  ),
+  cajaPorMes: db.prepare(
+    `SELECT substr(fecha, 1, 7) AS mes,
+            COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) AS gastos,
+            COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto END), 0) AS ingresos
+     FROM caja GROUP BY mes`,
+  ),
 };
 
 ruta('GET', '/resumen', ({ url }) => {
@@ -545,18 +561,34 @@ ruta('GET', '/resumen', ({ url }) => {
 
   // Meses con movimiento, para el selector, y la tabla mes a mes.
   const meses = new Map();
-  const fila = m => meses.get(m) || meses.set(m, { mes: m, n: 0, total: 0, costo: 0, compras: 0 }).get(m);
+  const fila = m => meses.get(m)
+    || meses.set(m, { mes: m, n: 0, total: 0, costo: 0, compras: 0, gastos: 0, ingresos: 0 }).get(m);
   for (const r of rq.ventasPorMes.all()) Object.assign(fila(r.mes), { n: r.n, total: r.total, costo: r.costo });
   for (const r of rq.comprasPorMes.all()) fila(r.mes).compras = r.total;
+  for (const r of rq.cajaPorMes.all()) Object.assign(fila(r.mes), { gastos: r.gastos, ingresos: r.ingresos });
   fila(hoy().slice(0, 7));
+  // Ganancia: ventas − costo de lo vendido − otros gastos (empaques, envíos…).
+  // Balance: todo el dinero que entró − todo el que salió.
   const porMes = [...meses.values()].sort((a, b) => b.mes.localeCompare(a.mes))
-    .map(m => ({ ...m, ganancia: m.total - m.costo }));
+    .map(m => ({
+      ...m,
+      ganancia: m.total - m.costo - m.gastos,
+      balance: m.total + m.ingresos - m.compras - m.gastos,
+    }));
 
+  const compras = rq.compras.get(p);
+  const caja = rq.caja.get(p);
   return {
     mes,
-    ventas: { ...ventas, ganancia: ventas.total - ventas.costo },
+    ventas: { ...ventas, ganancia: ventas.total - ventas.costo - caja.gastos },
+    otros: { ...caja, porCategoria: rq.cajaPorCategoria.all(p) },
+    dinero: {
+      entro: ventas.total + caja.ingresos,
+      salio: compras.total + caja.gastos,
+      balance: ventas.total + caja.ingresos - compras.total - caja.gastos,
+    },
     pendientes: rq.pendientes.get(p),
-    compras: rq.compras.get(p),
+    compras,
     top: rq.top.all(p),
     porTamano: rq.porTamano.all(p),
     inventario: {
@@ -570,6 +602,48 @@ ruta('GET', '/resumen', ({ url }) => {
     },
     porMes,
   };
+});
+
+// ---------- Otros gastos e ingresos ----------
+const cq = {
+  lista: db.prepare(
+    `SELECT * FROM caja WHERE (:mes IS NULL OR substr(fecha, 1, 7) = :mes)
+     AND (:tipo IS NULL OR tipo = :tipo) ORDER BY fecha DESC, id DESC LIMIT 300`,
+  ),
+  categorias: db.prepare(
+    `SELECT tipo, categoria, COUNT(*) AS n FROM caja GROUP BY tipo, categoria ORDER BY n DESC`,
+  ),
+  insertar: db.prepare(
+    `INSERT INTO caja (fecha, tipo, categoria, descripcion, monto, proveedor) VALUES (?, ?, ?, ?, ?, ?)`,
+  ),
+  uno: db.prepare('SELECT * FROM caja WHERE id = ?'),
+  borrar: db.prepare('DELETE FROM caja WHERE id = ?'),
+};
+
+ruta('GET', '/caja', ({ url }) => {
+  const mes = url.searchParams.get('mes') || null;
+  if (mes && !/^\d{4}-\d{2}$/.test(mes)) throw new HttpError(400, 'Mes no válido.');
+  const tipo = url.searchParams.get('tipo') || null;
+  if (tipo && !['gasto', 'ingreso'].includes(tipo)) throw new HttpError(400, 'Tipo no válido.');
+  return { registros: cq.lista.all({ mes, tipo }), categorias: cq.categorias.all() };
+});
+
+ruta('POST', '/caja', ({ body }) => {
+  const tipo = body.tipo;
+  if (!['gasto', 'ingreso'].includes(tipo)) throw new HttpError(400, 'Tipo no válido.');
+  const categoria = texto(body.categoria, 'categoría', { requerido: true, max: 60 });
+  const descripcion = texto(body.descripcion, 'descripción', { max: 200 });
+  const monto = numero(String(body.monto ?? '').replace(/[^\d]/g, '') || 0, 'monto', { min: 1 });
+  const proveedor = texto(body.proveedor, 'proveedor', { max: 120 });
+  const r = cq.insertar.run(fecha(body.fecha), tipo, categoria, descripcion, monto, proveedor);
+  return { registro: cq.uno.get(r.lastInsertRowid) };
+});
+
+ruta('DELETE', '/caja/(\\d+)', ({ params }) => {
+  const r = cq.uno.get(Number(params[0]));
+  if (!r) throw new HttpError(404, 'Registro no encontrado.');
+  cq.borrar.run(r.id);
+  return { ok: true };
 });
 
 // Copia de seguridad: descarga la base de datos completa.

@@ -106,6 +106,9 @@ agregarColumna('movimientos', 'costo', 'REAL');
 agregarColumna('movimientos', 'proveedor', 'TEXT');
 // Costo de producción de la loción, guardado al prepararla.
 agregarColumna('ventas', 'costo', 'REAL');
+// Merma por loción: alcohol para limpiar los implementos (ml) y % que se evapora o se pierde.
+agregarColumna('recetas', 'merma_alcohol', 'REAL NOT NULL DEFAULT 0');
+agregarColumna('recetas', 'merma_pct', 'REAL NOT NULL DEFAULT 0');
 
 // Datos iniciales (solo se crean si no existen).
 const insertarBasico = db.prepare(
@@ -120,6 +123,18 @@ const insertarReceta = db.prepare(`INSERT OR IGNORE INTO recetas (tamano_ml, pre
 insertarReceta.run(30, 30000);
 insertarReceta.run(50, 45000);
 insertarReceta.run(100, 75000);
+
+// Fórmula de ANKARA (esencia, fijador y potenciador en g; alcohol en ml).
+// Solo se aplica si las recetas nunca se llenaron, para no pisar lo que ya se guardó.
+const recetasVacias = db.prepare(
+  'SELECT COUNT(*) AS n FROM recetas WHERE esencia > 0 OR alcohol > 0 OR fijador > 0 OR potenciador > 0',
+).get().n === 0;
+if (recetasVacias) {
+  const llenar = db.prepare('UPDATE recetas SET esencia = ?, fijador = ?, potenciador = ?, alcohol = ? WHERE tamano_ml = ?');
+  llenar.run(18, 6, 0.15, 5, 30);
+  llenar.run(30, 10, 0.25, 9, 50);
+  llenar.run(60, 20, 0.5, 18, 100);
+}
 
 /** Ejecuta fn dentro de una transacción; si falla, no se guarda nada. */
 function transaccion(fn) {

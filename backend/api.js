@@ -133,13 +133,21 @@ function obtenerVenta(id) {
 function checklist(venta) {
   const receta = q.receta.get(venta.tamano_ml);
   const items = [];
-  const agregar = (insumo, necesita, etiqueta) => {
+  // pone = lo que va en el frasco; merma = lo que se evapora o se usa para limpiar.
+  // Se descuenta del inventario la suma de las dos.
+  const pct = (receta.merma_pct || 0) / 100;
+  const redondear = n => Math.round(n * 1000) / 1000;
+  const agregar = (insumo, pone, etiqueta, { conMerma = true, extra = 0 } = {}) => {
     if (!insumo) return;
+    const merma = pone > 0 ? redondear((conMerma ? pone * pct : 0) + extra) : 0;
+    const necesita = redondear(pone + merma);
     items.push({
       insumo_id: insumo.id,
       tipo: insumo.tipo,
       nombre: etiqueta || insumo.nombre,
       unidad: insumo.unidad,
+      pone,
+      merma,
       necesita,
       disponible: insumo.cantidad,
       alcanza: insumo.cantidad >= necesita,
@@ -148,8 +156,10 @@ function checklist(venta) {
   };
   const esencia = q.insumo.get(venta.esencia_id);
   agregar(esencia, receta.esencia, `Esencia ${esencia.codigo ? esencia.codigo + ' · ' : ''}${esencia.nombre}`);
-  for (const tipo of TIPOS_BASICOS) agregar(q.basico.get(tipo), receta[tipo]);
-  agregar(q.frasco.get(venta.tamano_ml), 1);
+  for (const tipo of TIPOS_BASICOS) {
+    agregar(q.basico.get(tipo), receta[tipo], null, { extra: tipo === 'alcohol' ? receta.merma_alcohol || 0 : 0 });
+  }
+  agregar(q.frasco.get(venta.tamano_ml), 1, null, { conMerma: false });
   const recetaIncompleta = !receta.esencia || !receta.alcohol;
   const usados = items.filter(i => i.necesita > 0);
   return {
@@ -472,13 +482,15 @@ ruta('PUT', '/recetas', ({ body }) => {
   if (!Array.isArray(body.recetas)) throw new HttpError(400, 'Faltan las recetas.');
   transaccion(() => {
     const upd = db.prepare(
-      `UPDATE recetas SET esencia = ?, alcohol = ?, fijador = ?, potenciador = ?, precio = ? WHERE tamano_ml = ?`,
+      `UPDATE recetas SET esencia = ?, alcohol = ?, fijador = ?, potenciador = ?, precio = ?,
+         merma_alcohol = ?, merma_pct = ? WHERE tamano_ml = ?`,
     );
     for (const r of body.recetas) {
       const t = tamano(r.tamano_ml);
-      const val = c => numero(r[c] === '' || r[c] === undefined ? 0 : r[c], c, { min: 0, max: 100000 });
+      const val = (c, max = 100000) => numero(r[c] === '' || r[c] === undefined ? 0 : r[c], c, { min: 0, max });
       upd.run(val('esencia'), val('alcohol'), val('fijador'), val('potenciador'),
-        numero(r.precio === '' || r.precio === undefined ? 0 : r.precio, 'precio', { min: 0 }), t);
+        numero(r.precio === '' || r.precio === undefined ? 0 : r.precio, 'precio', { min: 0 }),
+        val('merma_alcohol'), val('merma_pct', 50), t);
     }
   });
   return { recetas: q.recetas.all() };
@@ -519,7 +531,7 @@ const rq = {
        WHERE motivo IN ('preparacion','deshacer') AND fecha >= datetime('now', '-60 days')
        GROUP BY insumo_id),
      pend AS (
-       SELECT v.esencia_id, SUM(r.esencia) AS g, COUNT(*) AS n
+       SELECT v.esencia_id, SUM(r.esencia * (1 + r.merma_pct / 100.0)) AS g, COUNT(*) AS n
        FROM ventas v JOIN recetas r ON r.tamano_ml = v.tamano_ml
        WHERE v.estado = 'por_preparar' GROUP BY v.esencia_id),
      vend AS (
@@ -615,7 +627,10 @@ ruta('GET', '/resumen', ({ url }) => {
   const p = { mes };
   const ventas = rq.ventas.get(p);
   const r50 = q.receta.get(50);
-  const porLocion = r50.esencia || q.receta.get(30).esencia || 0;
+  const r30 = q.receta.get(30);
+  const rBase = r50.esencia ? r50 : r30;
+  // Esencia que gasta una loción de 50 ml, incluida la merma.
+  const porLocion = (rBase.esencia || 0) * (1 + (rBase.merma_pct || 0) / 100);
 
   // Meses con movimiento, para el selector, y la tabla mes a mes.
   const meses = new Map();

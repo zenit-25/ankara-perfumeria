@@ -423,13 +423,14 @@
             <div class="txt">
               <div class="nombre">${esc(i.nombre)}</div>
               <div class="sec">Tienes ${cant(i.disponible, i.unidad)} → quedarán <span class="${i.alcanza ? '' : 'cant baja'}">${cant(i.disponible - i.necesita, i.unidad)}</span></div>
+              ${i.merma > 0 ? `<div class="sec">+ ${cant(i.merma, i.unidad)} de merma (${i.tipo === 'alcohol' ? 'limpieza y evaporación' : 'evaporación'})</div>` : ''}
             </div>
-            <div class="necesita">${cant(i.necesita, i.unidad)}</div>
+            <div class="necesita">${cant(i.pone ?? i.necesita, i.unidad)}</div>
           </label>`).join('') || '<p class="vacio">La receta de este tamaño está vacía.</p>'}
         </div>
         <div class="acciones">
           <button class="btn oro grande" id="lista" disabled>✓ Loción lista</button>
-          <p class="ayuda" style="text-align:center">Marca cada insumo a medida que lo usas. Al terminar se descuenta todo del inventario.</p>
+          <p class="ayuda" style="text-align:center">Marca cada insumo a medida que lo usas. Al terminar se descuenta todo del inventario, merma incluida.</p>
         </div>
         <h2>Opciones</h2>
         <div class="acciones fila2">
@@ -1112,6 +1113,7 @@
       <input id="${c}-${r.tamano_ml}" data-ml="${r.tamano_ml}" data-c="${c}" inputmode="decimal" value="${r[c] || ''}" placeholder="0"></div>`;
     pintar(`
       <p class="ayuda">Cuánto lleva cada loción según el tamaño del frasco. Esto es lo que aparece en el checklist y se descuenta del inventario al preparar.</p>
+      <p class="ayuda">La <strong>merma</strong> también se descuenta y entra en el costo de la loción: el alcohol que usas para limpiar los implementos y el % que se evapora o se pierde al mezclar y envasar (se aplica a esencia, fijador, potenciador y alcohol).</p>
       <form id="fr">
         ${datos.recetas.map(r => `
           <div class="tarjeta">
@@ -1121,6 +1123,11 @@
               ${campo(r, 'alcohol', 'Alcohol', u.alcohol)}
               ${campo(r, 'fijador', 'Fijador', u.fijador)}
               ${campo(r, 'potenciador', 'Potenciador', u.potenciador)}
+            </div>
+            <div class="sec" style="margin-top:14px;color:var(--oro-claro)">Merma (no va en el frasco, pero se gasta)</div>
+            <div class="grid2">
+              ${campo(r, 'merma_alcohol', 'Alcohol para limpiar', u.alcohol)}
+              ${campo(r, 'merma_pct', 'Evaporación / pérdida', '%')}
             </div>
             <label for="precio-${r.tamano_ml}">Precio de venta</label>
             <input id="precio-${r.tamano_ml}" data-ml="${r.tamano_ml}" data-c="precio" inputmode="numeric" value="${r.precio || ''}">

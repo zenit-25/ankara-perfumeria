@@ -543,6 +543,13 @@ const rq = {
      WHERE (:mes IS NULL OR substr(fecha, 1, 7) = :mes)
      GROUP BY tipo, categoria ORDER BY tipo, total DESC`,
   ),
+  comprasPorTipo: db.prepare(
+    `SELECT i.tipo, COUNT(*) AS n, SUM(m.costo) AS total
+     FROM movimientos m JOIN insumos i ON i.id = m.insumo_id
+     WHERE m.motivo = 'compra' AND m.costo IS NOT NULL
+       AND (:mes IS NULL OR substr(date(m.fecha, '-5 hours'), 1, 7) = :mes)
+     GROUP BY i.tipo ORDER BY total DESC`,
+  ),
   cajaPorMes: db.prepare(
     `SELECT substr(fecha, 1, 7) AS mes,
             COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) AS gastos,
@@ -578,10 +585,26 @@ ruta('GET', '/resumen', ({ url }) => {
 
   const compras = rq.compras.get(p);
   const caja = rq.caja.get(p);
+  const porCategoria = rq.cajaPorCategoria.all(p);
+
+  // En qué se gastó y de dónde entró el dinero, por categoría.
+  const NOMBRES_TIPO = { esencia: 'Esencias', frasco: 'Frascos', alcohol: 'Alcohol', fijador: 'Fijador', potenciador: 'Potenciador' };
+  const ordenar = l => l.sort((a, b) => b.total - a.total);
+  const salidas = ordenar([
+    ...rq.comprasPorTipo.all(p).map(c => ({ categoria: NOMBRES_TIPO[c.tipo] || c.tipo, n: c.n, total: c.total, insumo: true })),
+    ...porCategoria.filter(c => c.tipo === 'gasto').map(c => ({ categoria: c.categoria, n: c.n, total: c.total })),
+  ]);
+  const entradas = ordenar([
+    ...(ventas.total > 0 ? [{ categoria: 'Ventas de lociones', n: ventas.n, total: ventas.total }] : []),
+    ...porCategoria.filter(c => c.tipo === 'ingreso').map(c => ({ categoria: c.categoria, n: c.n, total: c.total })),
+  ]);
+
   return {
+    salidas,
+    entradas,
     mes,
     ventas: { ...ventas, ganancia: ventas.total - ventas.costo - caja.gastos },
-    otros: { ...caja, porCategoria: rq.cajaPorCategoria.all(p) },
+    otros: { ...caja, porCategoria },
     dinero: {
       entro: ventas.total + caja.ingresos,
       salio: compras.total + caja.gastos,
@@ -616,6 +639,14 @@ const cq = {
   insertar: db.prepare(
     `INSERT INTO caja (fecha, tipo, categoria, descripcion, monto, proveedor) VALUES (?, ?, ?, ?, ?, ?)`,
   ),
+  compras: db.prepare(
+    `SELECT m.id, date(m.fecha, '-5 hours') AS fecha, m.delta AS cantidad, m.costo AS monto, m.proveedor,
+            i.nombre, i.codigo, i.unidad, i.tipo AS tipo_insumo
+     FROM movimientos m JOIN insumos i ON i.id = m.insumo_id
+     WHERE m.motivo = 'compra' AND m.costo IS NOT NULL
+       AND (:mes IS NULL OR substr(date(m.fecha, '-5 hours'), 1, 7) = :mes)
+     ORDER BY m.id DESC LIMIT 300`,
+  ),
   uno: db.prepare('SELECT * FROM caja WHERE id = ?'),
   borrar: db.prepare('DELETE FROM caja WHERE id = ?'),
 };
@@ -625,7 +656,11 @@ ruta('GET', '/caja', ({ url }) => {
   if (mes && !/^\d{4}-\d{2}$/.test(mes)) throw new HttpError(400, 'Mes no válido.');
   const tipo = url.searchParams.get('tipo') || null;
   if (tipo && !['gasto', 'ingreso'].includes(tipo)) throw new HttpError(400, 'Tipo no válido.');
-  return { registros: cq.lista.all({ mes, tipo }), categorias: cq.categorias.all() };
+  return {
+    registros: cq.lista.all({ mes, tipo }),
+    compras: tipo === 'ingreso' ? [] : cq.compras.all({ mes }),
+    categorias: cq.categorias.all(),
+  };
 });
 
 ruta('POST', '/caja', ({ body }) => {

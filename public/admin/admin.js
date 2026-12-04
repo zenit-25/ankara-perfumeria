@@ -20,7 +20,10 @@
 
   // ---------- Utilidades ----------
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+  const pesos = n => {
+    const v = Math.round(Number(n) || 0);
+    return (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('es-CO');
+  };
   const num = n => (Math.round((Number(n) || 0) * 1000) / 1000).toLocaleString('es-CO', { maximumFractionDigits: 3 });
   const cant = (n, u) => `${num(n)} ${u === 'und' ? 'und' : u}`;
   const hoy = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -906,9 +909,9 @@
   async function vistaResumen(mesParam) {
     const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : null;
     pintar('<p class="cargando">Calculando…</p>', 'Resumen');
-    let d, registros;
+    let d, registros, compras;
     try {
-      [d, { registros }] = await Promise.all([
+      [d, { registros, compras }] = await Promise.all([
         api('GET', `/resumen${mes ? '?mes=' + mes : ''}`),
         api('GET', `/caja${mes ? '?mes=' + mes : ''}`),
       ]);
@@ -918,6 +921,27 @@
     const v = d.ventas;
     const o = d.otros;
     const din = d.dinero;
+    // Una fila por categoría con su barra proporcional al total.
+    const desglose = (c, total, color) => `
+      <div class="tarjeta" style="margin:0;padding:11px 14px">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span>${esc(c.categoria)} <span class="sec">· ${c.n}${c.insumo ? ' compra' + (c.n === 1 ? '' : 's') : ''}</span></span>
+          <strong style="color:var(--${color})">${pesos(c.total)}
+            <span class="sec" style="font-weight:400">${total > 0 ? Math.round((c.total / total) * 100) : 0}%</span></strong>
+        </div>
+        <div class="barra-top" style="background:var(--${color});width:${total > 0 ? Math.max(2, Math.round((c.total / total) * 100)) : 0}%"></div>
+      </div>`;
+    // Lista unificada: gastos/ingresos registrados + compras de insumos, del más reciente al más antiguo.
+    const movs = [
+      ...registros.map(r => ({
+        fecha: r.fecha, orden: r.id, monto: r.monto, signo: r.tipo === 'gasto' ? '−' : '+', borrar: r.id,
+        texto: [esc(r.categoria), r.descripcion && esc(r.descripcion), r.proveedor && esc(r.proveedor)].filter(Boolean).join(' · '),
+      })),
+      ...compras.map(c => ({
+        fecha: c.fecha, orden: 0, monto: c.monto, signo: '−',
+        texto: [`Compra: ${esc(nombreInsumo(c))}`, cant(c.cantidad, c.unidad), c.proveedor && esc(c.proveedor)].filter(Boolean).join(' · '),
+      })),
+    ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
     const margen = v.total > 0 ? Math.round((v.ganancia / v.total) * 100) : 0;
     const maxTop = Math.max(1, ...d.top.map(t => t.n));
     const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
@@ -952,16 +976,20 @@
           <div class="s">todo lo que entró menos todo lo que salió</div></div>
       </div>
 
-      <h2>Otros gastos e ingresos</h2>
-      ${o.porCategoria.length ? `<div class="tarjeta">${o.porCategoria.map(c => `
-        <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0">
-          <span>${esc(c.categoria)} <span class="sec">· ${c.n}</span></span>
-          <strong style="color:${c.tipo === 'gasto' ? 'var(--rojo)' : 'var(--verde)'}">${c.tipo === 'gasto' ? '−' : '+'}${pesos(c.total)}</strong>
-        </div>`).join('')}</div>` : ''}
-      ${registros.length ? `<div class="historial tarjeta">${registros.map(r => `
-        <div><span>${fechaCorta(r.fecha)} · ${esc(r.categoria)}${r.descripcion ? ' · ' + esc(r.descripcion) : ''}${r.proveedor ? ' · ' + esc(r.proveedor) : ''}</span>
-          <span style="white-space:nowrap"><strong style="color:${r.tipo === 'gasto' ? 'var(--rojo)' : 'var(--verde)'}">${r.tipo === 'gasto' ? '−' : '+'}${pesos(r.monto)}</strong>
-          <button class="mini-borrar" data-borrar="${r.id}" aria-label="Borrar">×</button></span></div>`).join('')}</div>`
+      <h2>¿En qué se gastó?</h2>
+      ${d.salidas.length ? `<div class="lista">${d.salidas.map(c => desglose(c, din.salio, 'rojo')).join('')}</div>`
+        : '<p class="vacio">No hay gastos con valor en este período.</p>'}
+
+      <h2>¿De dónde entró?</h2>
+      ${d.entradas.length ? `<div class="lista">${d.entradas.map(c => desglose(c, din.entro, 'verde')).join('')}</div>`
+        : '<p class="vacio">No ha entrado dinero en este período.</p>'}
+
+      <h2>Detalle de gastos e ingresos</h2>
+      ${movs.length ? `<div class="historial tarjeta">${movs.map(m => `
+        <div><span>${fechaCorta(m.fecha)} · ${m.texto}</span>
+          <span style="white-space:nowrap"><strong style="color:var(--${m.signo === '+' ? 'verde' : 'rojo'})">${m.signo}${pesos(m.monto)}</strong>
+          ${m.borrar ? `<button class="mini-borrar" data-borrar="${m.borrar}" aria-label="Borrar">×</button>` : ''}</span></div>`).join('')}</div>
+        <p class="ayuda">Las compras de insumos se corrigen desde Inventario. Las ventas están en Ventas.</p>`
         : '<p class="vacio">Nada registrado en este período.</p>'}
 
       <h2>Más vendidas</h2>

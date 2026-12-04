@@ -17,6 +17,7 @@
 
   let catalogo = [];
   let pestanaVentas = 'por_preparar';
+  let ordenPerfume = 'n';
 
   // ---------- Utilidades ----------
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -943,7 +944,44 @@
       })),
     ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
     const margen = v.total > 0 ? Math.round((v.ganancia / v.total) * 100) : 0;
-    const maxTop = Math.max(1, ...d.top.map(t => t.n));
+    const listaPerfumes = lista => {
+      const orden = [...lista].sort((a, b) => ordenPerfume === 'ganancia'
+        ? b.ganancia - a.ganancia || b.n - a.n
+        : b.n - a.n || b.ganancia - a.ganancia);
+      const max = Math.max(1, ...orden.map(e => (ordenPerfume === 'ganancia' ? Math.max(e.ganancia, 0) : e.n)));
+      return orden.map((e, i) => {
+        const tam = [[30, e.n30], [50, e.n50], [100, e.n100]].filter(t => t[1]).map(t => `${t[0]} ml ×${t[1]}`).join(' · ');
+        const valor = ordenPerfume === 'ganancia' ? Math.max(e.ganancia, 0) : e.n;
+        return `
+        <div class="tarjeta" style="margin:0;padding:11px 14px">
+          <div style="display:flex;justify-content:space-between;gap:10px">
+            <div><strong>${i + 1}.</strong> ${esc(nombreInsumo(e))}
+              <div class="sec">${e.n} ${e.n === 1 ? 'vendida' : 'vendidas'} · ${tam}</div></div>
+            <div class="der" style="text-align:right">
+              <div style="font-weight:700;color:var(--${e.ganancia < 0 ? 'rojo' : 'verde'})">${pesos(e.ganancia)}</div>
+              <div class="sec">de ${pesos(e.total)}${e.margen !== null ? ` · ${e.margen}%` : ''}</div></div>
+          </div>
+          <div class="barra-top" style="width:${Math.max(2, Math.round((valor / max) * 100))}%"></div>
+          ${e.sin_costo ? `<div class="sec" style="margin-top:4px">${e.sin_costo} sin costo registrado: la ganancia real es menor</div>` : ''}
+        </div>`;
+      }).join('');
+    };
+    const NIVELES = { ya: ['rojo', 'Comprar ya'], pronto: ['oro', 'Pronto'], bien: ['verde', 'Alcanza'] };
+    const tarjetaPrioridad = e => {
+      const [clase, texto] = NIVELES[e.nivel];
+      const queda = e.disponible < 0
+        ? `<span style="color:var(--rojo)">Faltan ${num(-e.disponible)} g para lo pendiente</span>`
+        : `Quedan ${num(e.disponible)} g${e.alcanza !== null ? ` · alcanza para ${e.alcanza} de 50 ml` : ''}${e.dias === null ? '' : e.dias > 90 ? ' · más de 3 meses' : ` · ~${e.dias} días`}`;
+      return `
+        <div class="tarjeta" style="margin:0;padding:11px 14px">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+            <strong>${esc(nombreInsumo(e))}</strong><span class="etiqueta ${clase}">${texto}</span>
+          </div>
+          <div class="sec" style="margin-top:4px">${queda}</div>
+          <div class="sec">Vendidas en 60 días: ${e.vendidas}${e.pendientes ? ` · por preparar: ${e.pendientes}` : ''}</div>
+          ${e.sugerido ? `<div style="margin-top:4px">Comprar unos <strong>${num(e.sugerido)} g</strong>${e.costo_estimado ? ` <span class="sec">(~${pesos(e.costo_estimado)})</span>` : ''}</div>` : ''}
+        </div>`;
+    };
     const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
     pintar(`
       <div class="selector-mes">
@@ -965,6 +1003,21 @@
         <div class="kpi"><div class="t">Pendientes</div><div class="v">${d.pendientes.n}</div><div class="s">por preparar · ${pesos(d.pendientes.total)}</div></div>
       </div>
       ${v.sin_costo ? `<p class="ayuda">${v.sin_costo} ${v.sin_costo === 1 ? 'loción no tiene' : 'lociones no tienen'} costo registrado (se prepararon sin costos en el inventario), así que la ganancia real es algo menor.</p>` : ''}
+
+      <h2>Ganancia por perfume</h2>
+      ${d.porPerfume.length ? `
+        <div class="pestanas" style="grid-template-columns:1fr 1fr">
+          <button data-orden="n" class="${ordenPerfume === 'n' ? 'activo' : ''}">Más vendidos</button>
+          <button data-orden="ganancia" class="${ordenPerfume === 'ganancia' ? 'activo' : ''}">Más ganancia</button>
+        </div>
+        <div class="lista" id="perfumes">${listaPerfumes(d.porPerfume)}</div>`
+        : '<p class="vacio">Sin lociones vendidas en este período.</p>'}
+
+      <h2>Qué comprar primero</h2>
+      ${d.prioridad.length ? `<div class="lista">${d.prioridad.slice(0, 25).map(tarjetaPrioridad).join('')}</div>
+        <p class="ayuda">Según lo que se vendió en los últimos 60 días, lo que queda en bodega y las lociones por preparar.
+        Lo sugerido alcanza para unos 30 días (mínimo 3 lociones de 50 ml).</p>`
+        : '<p class="vacio">Cuando registres ventas, aquí verás qué esencias conviene comprar primero.</p>'}
 
       <h2>Dinero que entró y salió</h2>
       <div class="kpis">
@@ -992,16 +1045,6 @@
         <p class="ayuda">Las compras de insumos se corrigen desde Inventario. Las ventas están en Ventas.</p>`
         : '<p class="vacio">Nada registrado en este período.</p>'}
 
-      <h2>Más vendidas</h2>
-      ${d.top.length ? `<div class="lista">${d.top.map((t, n) => `
-        <div class="tarjeta" style="margin:0;padding:11px 14px">
-          <div style="display:flex;justify-content:space-between;gap:8px">
-            <span><strong>${n + 1}.</strong> ${esc(nombreInsumo(t))}</span>
-            <span class="sec">${t.n} · ${pesos(t.total)}</span>
-          </div>
-          <div class="barra-top" style="width:${Math.round((t.n / maxTop) * 100)}%"></div>
-        </div>`).join('')}</div>` : '<p class="vacio">Sin ventas en este período.</p>'}
-
       <h2>Por tamaño</h2>
       <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
         ${tamanos.map(t => `<div class="kpi"><div class="t">${t.tamano_ml} ml</div><div class="v">${t.n}</div><div class="s">${pesos(t.total)}</div></div>`).join('')}
@@ -1012,8 +1055,6 @@
         <div class="s">según el costo promedio de cada insumo</div></div>
       ${d.inventario.reponer.length ? `<div class="alerta" style="margin-top:10px"><strong>Por reponer:</strong>
         ${d.inventario.reponer.map(r => `${esc(nombreInsumo(r))} (${cant(r.cantidad, r.unidad)})`).join(', ')}</div>` : ''}
-      ${d.inventario.pocasPopulares.length ? `<div class="alerta info" style="margin-top:10px"><strong>Se venden mucho y queda poco:</strong>
-        ${d.inventario.pocasPopulares.map(e => `${esc(nombreInsumo(e))} (alcanza para ${e.alcanza} de 50 ml)`).join(', ')}</div>` : ''}
 
       ${mes ? '' : `
         <h2>Mes a mes</h2>
@@ -1031,6 +1072,13 @@
     $vista.onclick = async e => {
       const caja = e.target.closest('[data-caja]');
       if (caja) return hojaCaja(caja.dataset.caja);
+      const ord = e.target.closest('[data-orden]');
+      if (ord) {
+        ordenPerfume = ord.dataset.orden;
+        ord.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('activo', b === ord));
+        document.getElementById('perfumes').innerHTML = listaPerfumes(d.porPerfume);
+        return;
+      }
       const borrar = e.target.closest('[data-borrar]');
       if (borrar) {
         const r = registros.find(x => x.id === Number(borrar.dataset.borrar));

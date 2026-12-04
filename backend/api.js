@@ -501,11 +501,38 @@ const rq = {
      WHERE motivo = 'compra' AND costo IS NOT NULL
        AND (:mes IS NULL OR substr(date(fecha, '-5 hours'), 1, 7) = :mes)`,
   ),
-  top: db.prepare(
-    `SELECT i.id, i.nombre, i.codigo, COUNT(*) AS n, SUM(v.precio) AS total
+  // Ventas, costo y ganancia de cada perfume en el período.
+  porPerfume: db.prepare(
+    `SELECT i.id, i.nombre, i.codigo, COUNT(*) AS n, SUM(v.precio) AS total,
+            COALESCE(SUM(v.costo), 0) AS costo,
+            SUM(CASE WHEN COALESCE(v.costo, 0) = 0 THEN 1 ELSE 0 END) AS sin_costo,
+            SUM(v.tamano_ml = 30) AS n30, SUM(v.tamano_ml = 50) AS n50, SUM(v.tamano_ml = 100) AS n100
      FROM ventas v JOIN insumos i ON i.id = v.esencia_id
      WHERE v.estado IN ('preparada','entregada') AND (:mes IS NULL OR substr(v.fecha, 1, 7) = :mes)
-     GROUP BY i.id ORDER BY n DESC, total DESC LIMIT 10`,
+     GROUP BY i.id ORDER BY n DESC, total DESC LIMIT 60`,
+  ),
+  // Para decidir qué comprar: lo que se gastó de cada esencia en los últimos 60 días,
+  // lo que necesitan las lociones por preparar y lo que queda.
+  prioridad: db.prepare(
+    `WITH cons AS (
+       SELECT insumo_id, -SUM(delta) AS g FROM movimientos
+       WHERE motivo IN ('preparacion','deshacer') AND fecha >= datetime('now', '-60 days')
+       GROUP BY insumo_id),
+     pend AS (
+       SELECT v.esencia_id, SUM(r.esencia) AS g, COUNT(*) AS n
+       FROM ventas v JOIN recetas r ON r.tamano_ml = v.tamano_ml
+       WHERE v.estado = 'por_preparar' GROUP BY v.esencia_id),
+     vend AS (
+       SELECT esencia_id, COUNT(*) AS n FROM ventas
+       WHERE fecha >= date('now', '-5 hours', '-60 days') GROUP BY esencia_id)
+     SELECT i.id, i.nombre, i.codigo, i.cantidad, i.costo_unitario,
+            COALESCE(c.g, 0) AS consumo, COALESCE(p.g, 0) AS pendiente_g,
+            COALESCE(p.n, 0) AS pendientes, COALESCE(vd.n, 0) AS vendidas
+     FROM insumos i
+     LEFT JOIN cons c ON c.insumo_id = i.id
+     LEFT JOIN pend p ON p.esencia_id = i.id
+     LEFT JOIN vend vd ON vd.esencia_id = i.id
+     WHERE i.tipo = 'esencia' AND (vd.n > 0 OR p.n > 0)`,
   ),
   porTamano: db.prepare(
     `SELECT tamano_ml, COUNT(*) AS n, SUM(precio) AS total FROM ventas
@@ -518,12 +545,6 @@ const rq = {
   reponer: db.prepare(
     `SELECT nombre, codigo, cantidad, minimo, unidad FROM insumos
      WHERE activo = 1 AND ((minimo > 0 AND cantidad <= minimo) OR cantidad < 0) ORDER BY nombre`,
-  ),
-  populares: db.prepare(
-    `SELECT i.nombre, i.codigo, i.cantidad, COUNT(*) AS n
-     FROM ventas v JOIN insumos i ON i.id = v.esencia_id
-     WHERE i.activo = 1 AND v.fecha >= date('now', '-5 hours', '-90 days')
-     GROUP BY i.id ORDER BY n DESC LIMIT 15`,
   ),
   ventasPorMes: db.prepare(
     `SELECT substr(fecha, 1, 7) AS mes, COUNT(*) AS n, SUM(precio) AS total, COALESCE(SUM(costo), 0) AS costo
@@ -557,6 +578,36 @@ const rq = {
      FROM caja GROUP BY mes`,
   ),
 };
+
+/**
+ * Qué esencias comprar primero. Con lo gastado en los últimos 60 días se estima cuántos
+ * días le quedan a cada una (descontando lo que piden las lociones por preparar):
+ *  - "ya": no alcanza para lo pendiente o para una loción de 50 ml más, o quedan < 15 días.
+ *  - "pronto": quedan menos de 30 días o alcanza para menos de 3 lociones de 50 ml.
+ *  - "bien": alcanza para más de un mes.
+ * Sugerido: lo necesario para cubrir 30 días (mínimo 3 lociones de 50 ml), redondeado a 10 g.
+ */
+function prioridadCompra(porLocion) {
+  const orden = { ya: 0, pronto: 1, bien: 2 };
+  return rq.prioridad.all().map(e => {
+    const disponible = e.cantidad - e.pendiente_g;
+    const diario = e.consumo / 60;
+    const dias = diario > 0 ? Math.max(0, Math.floor(disponible / diario)) : null;
+    let nivel = 'bien';
+    if (disponible < 0 || (porLocion > 0 && disponible < porLocion) || (dias !== null && dias < 15)) nivel = 'ya';
+    else if ((dias !== null && dias < 30) || (porLocion > 0 && disponible < porLocion * 3)) nivel = 'pronto';
+    const objetivo = Math.max(diario * 30, porLocion * 3);
+    const sugerido = nivel === 'bien' ? 0 : Math.max(0, Math.ceil((objetivo - disponible) / 10) * 10);
+    return {
+      id: e.id, nombre: e.nombre, codigo: e.codigo, cantidad: e.cantidad,
+      vendidas: e.vendidas, pendientes: e.pendientes, consumo: Math.round(e.consumo * 10) / 10,
+      disponible: Math.round(disponible * 10) / 10, dias, nivel,
+      alcanza: porLocion > 0 ? Math.max(0, Math.floor(disponible / porLocion)) : null,
+      sugerido,
+      costo_estimado: sugerido > 0 && e.costo_unitario > 0 ? Math.round(sugerido * e.costo_unitario) : null,
+    };
+  }).sort((a, b) => orden[a.nivel] - orden[b.nivel] || b.vendidas - a.vendidas || a.disponible - b.disponible);
+}
 
 ruta('GET', '/resumen', ({ url }) => {
   const mes = url.searchParams.get('mes') || null;
@@ -612,16 +663,17 @@ ruta('GET', '/resumen', ({ url }) => {
     },
     pendientes: rq.pendientes.get(p),
     compras,
-    top: rq.top.all(p),
+    porPerfume: rq.porPerfume.all(p).map(e => ({
+      ...e,
+      ganancia: e.total - e.costo,
+      margen: e.total > 0 && !e.sin_costo ? Math.round(((e.total - e.costo) / e.total) * 100) : null,
+    })),
+    prioridad: prioridadCompra(porLocion),
+    porLocion,
     porTamano: rq.porTamano.all(p),
     inventario: {
       valor: Math.round(rq.valorInventario.get().valor),
       reponer: rq.reponer.all(),
-      // Esencias que más se venden (últimos 90 días) y alcanzan para menos de 3 lociones de 50 ml.
-      pocasPopulares: porLocion > 0
-        ? rq.populares.all().filter(e => e.cantidad < porLocion * 3)
-          .map(e => ({ ...e, alcanza: Math.max(0, Math.floor(e.cantidad / porLocion)) }))
-        : [],
     },
     porMes,
   };

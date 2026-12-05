@@ -630,6 +630,7 @@
         <div><div class="t">${preparada ? 'Costo' : 'Costo aprox.'}</div><div class="v">${costo ? pesos(costo) : '—'}</div></div>
         <div><div class="t">Ganancia</div><div class="v ${ganancia < 0 ? 'neg' : ''}" style="color:${ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${costo ? pesos(ganancia) : '—'}</div></div>
       </div>
+      ${!preparada && lista.empaque ? `<p class="ayuda">Incluye ${pesos(lista.empaque.total)} de empaque (bolsa, logos, etiqueta, tarjeta…)${lista.empaque.faltan.length ? `. Sin precio: ${lista.empaque.faltan.map(esc).join(', ')} — complétalo en Más → Recetas` : ''}.</p>` : ''}
       ${incompleto ? `<p class="ayuda">Sin costo registrado: ${lista.sinCosto.map(esc).join(', ')}. Agrégalo en Inventario para ver la ganancia exacta.</p>` : ''}
       ${preparada && !venta.costo ? '<p class="ayuda">Esta loción se preparó antes de registrar costos.</p>' : ''}`;
   }
@@ -930,7 +931,7 @@
   };
 
   const CATEGORIAS = {
-    gasto: ['Bolsas / tela', 'Cinta', 'Papel y etiquetas', 'Tinta', 'Envíos', 'Publicidad'],
+    gasto: ['Bolsas / tela', 'Cinta', 'Hilo', 'Papel y etiquetas', 'Tinta', 'Envíos', 'Publicidad'],
     ingreso: ['Ventas anteriores', 'Saldo inicial'],
   };
 
@@ -1080,7 +1081,7 @@
           <div class="s">${v.total > 0 ? `Margen ${margen}% · ventas − costo de lo vendido − otros gastos` : 'Aún no hay lociones preparadas en este período'}</div></div>
         <div class="kpi"><div class="t">Ventas preparadas</div><div class="v">${pesos(v.total)}</div><div class="s">${v.n} ${v.n === 1 ? 'loción' : 'lociones'}</div></div>
         <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">esencias, insumos, frascos y merma</div></div>
-        <div class="kpi"><div class="t">Otros gastos</div><div class="v">${pesos(o.gastos)}</div><div class="s">bolsas, cinta, etiquetas…</div></div>
+        <div class="kpi"><div class="t">Otros gastos</div><div class="v">${pesos(o.gastos)}</div><div class="s">publicidad, envíos… (el empaque va en el costo)</div></div>
         <div class="kpi"><div class="t">Pendientes</div><div class="v">${d.pendientes.n}</div><div class="s">por preparar · ${pesos(d.pendientes.total)}</div></div>
       </div>
       ${v.sin_costo ? `<p class="ayuda">${v.sin_costo} ${v.sin_costo === 1 ? 'loción no tiene' : 'lociones no tienen'} costo registrado (se prepararon sin costos en el inventario), así que la ganancia real es algo menor.</p>` : ''}
@@ -1360,7 +1361,13 @@
             <input id="precio-${r.tamano_ml}" data-ml="${r.tamano_ml}" data-c="precio" inputmode="numeric" value="${r.precio || ''}">
           </div>`).join('')}
         <div class="acciones"><button class="btn oro grande">Guardar recetas</button></div>
-      </form>`, 'Recetas');
+      </form>
+
+      <h2 id="empaque">Empaque por loción</h2>
+      <p class="ayuda">Bolsa, cinta, hilo, logos, etiqueta, tarjeta, tinta… Pon <strong>lo que pagas</strong> (el metro, la hoja, el tubo)
+        y <strong>para cuántas lociones rinde</strong>. Se suma al costo de cada loción que prepares.</p>
+      <div id="empaques"><p class="cargando">Cargando…</p></div>`, 'Recetas');
+    cargarEmpaques();
     document.getElementById('fr').addEventListener('submit', async e => {
       e.preventDefault();
       const porTamano = {};
@@ -1378,12 +1385,99 @@
     });
   }
 
+  async function cargarEmpaques() {
+    const $e = document.getElementById('empaques');
+    let d;
+    try {
+      d = await api('GET', '/empaques');
+    } catch (e) {
+      return fallo(e);
+    }
+    let lista = d.empaques.map(e => ({ nombre: e.nombre, costo: e.costo || '', rinde: e.rinde || '', tamanos: e.tamanos }));
+    const porLocion = e => (Number(e.costo) > 0 && Number(e.rinde) > 0 ? Number(e.costo) / Number(e.rinde) : 0);
+    const totales = () => [30, 50, 100].map(ml => ({
+      ml, total: lista.filter(e => e.tamanos.includes(ml)).reduce((s, e) => s + porLocion(e), 0),
+    }));
+    const pintarTotales = () => {
+      document.getElementById('emp-total').innerHTML = totales()
+        .map(t => `<div class="kpi"><div class="t">${t.ml} ml</div><div class="v">${pesos(t.total)}</div></div>`).join('');
+      lista.forEach((e, i) => {
+        const $c = document.getElementById(`emp-c-${i}`);
+        if ($c) $c.innerHTML = porLocion(e) ? `${pesos(porLocion(e))} por loción` : '<span style="color:var(--rojo)">Falta precio o rinde</span>';
+      });
+    };
+    const pintarLista = () => {
+      $e.innerHTML = `
+        <div class="kpis" id="emp-total" style="grid-template-columns:repeat(3,1fr)"></div>
+        <p class="ayuda" style="margin-top:6px">Costo de empaque por loción según el tamaño.</p>
+        <div class="lista" style="margin-top:10px">${lista.map((e, i) => `
+          <div class="tarjeta" style="margin:0">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input data-i="${i}" data-c="nombre" value="${esc(e.nombre)}" maxlength="80" style="flex:1">
+              <button type="button" class="mini-borrar" data-quitar="${i}" aria-label="Quitar">×</button>
+            </div>
+            <div class="grid2">
+              <div><label>Lo que pagas ($)</label><input data-i="${i}" data-c="costo" inputmode="numeric" value="${e.costo}" placeholder="$"></div>
+              <div><label>Rinde para (lociones)</label><input data-i="${i}" data-c="rinde" inputmode="decimal" value="${e.rinde}" placeholder="0"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px">
+              <div class="chips" style="grid-template-columns:repeat(3,52px);gap:6px">${[30, 50, 100].map(ml => `
+                <button type="button" data-i="${i}" data-ml="${ml}" class="${e.tamanos.includes(ml) ? 'activo' : ''}" style="padding:7px 0;font-size:.8rem">${ml}</button>`).join('')}</div>
+              <div class="sec" id="emp-c-${i}" style="text-align:right"></div>
+            </div>
+          </div>`).join('')}</div>
+        <div class="acciones">
+          <button type="button" class="btn" id="emp-agregar">+ Agregar otro empaque</button>
+          <button type="button" class="btn oro grande" id="emp-guardar">Guardar empaque</button>
+        </div>`;
+      pintarTotales();
+    };
+    pintarLista();
+    $e.addEventListener('input', ev => {
+      const t = ev.target;
+      if (t.dataset.i === undefined || !t.dataset.c) return;
+      lista[Number(t.dataset.i)][t.dataset.c] = t.dataset.c === 'costo' ? t.value.replace(/[^\d]/g, '') : t.value;
+      pintarTotales();
+    });
+    $e.addEventListener('click', async ev => {
+      const chip = ev.target.closest('[data-ml]');
+      if (chip) {
+        const e = lista[Number(chip.dataset.i)];
+        const ml = Number(chip.dataset.ml);
+        e.tamanos = e.tamanos.includes(ml) ? e.tamanos.filter(x => x !== ml) : [...e.tamanos, ml];
+        chip.classList.toggle('activo', e.tamanos.includes(ml));
+        return pintarTotales();
+      }
+      const quitar = ev.target.closest('[data-quitar]');
+      if (quitar) {
+        lista.splice(Number(quitar.dataset.quitar), 1);
+        return pintarLista();
+      }
+      if (ev.target.id === 'emp-agregar') {
+        lista.push({ nombre: '', costo: '', rinde: '', tamanos: [30, 50, 100] });
+        pintarLista();
+        $e.querySelector(`[data-i="${lista.length - 1}"][data-c="nombre"]`).focus();
+        return;
+      }
+      if (ev.target.id === 'emp-guardar') {
+        try {
+          const r = await api('PUT', '/empaques', { empaques: lista.filter(e => e.nombre.trim()) });
+          lista = r.empaques.map(e => ({ nombre: e.nombre, costo: e.costo || '', rinde: e.rinde || '', tamanos: e.tamanos }));
+          pintarLista();
+          aviso('Empaque guardado');
+        } catch (e2) {
+          fallo(e2);
+        }
+      }
+    });
+  }
+
   // ---------- Más ----------
   function vistaMas() {
     pintar(`
       <h2>Recetas</h2>
       <a class="fila" href="#recetas">
-        <div><div class="principal">⚖️ Recetas y merma</div><div class="sec">Cuánto lleva cada tamaño y precio de venta</div></div>
+        <div><div class="principal">⚖️ Recetas, merma y empaque</div><div class="sec">Fórmula de cada tamaño, merma, empaque y precio de venta</div></div>
         <div class="der">›</div></a>
 
       <h2>Copia de seguridad</h2>

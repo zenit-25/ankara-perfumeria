@@ -92,6 +92,17 @@ db.exec(`
     creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS ix_caja_fecha ON caja(fecha);
+
+  -- Empaque de cada loción (bolsa, cinta, hilo, logos, etiqueta, tarjeta, tinta…).
+  -- Costo por loción = costo ÷ rinde. No se lleva en inventario, solo suma al costo.
+  CREATE TABLE IF NOT EXISTS empaques (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    costo REAL NOT NULL DEFAULT 0,   -- lo que pagas (el metro, la hoja, el tubo…)
+    rinde REAL NOT NULL DEFAULT 0,   -- para cuántas lociones alcanza eso
+    tamanos TEXT NOT NULL DEFAULT '30,50,100',
+    orden INTEGER NOT NULL DEFAULT 0
+  );
 `);
 
 // Migraciones: columnas agregadas después (no borran datos existentes).
@@ -140,6 +151,23 @@ if (recetasVacias) {
   llenar.run(18, 6, 0.15, 5, 30);
   llenar.run(30, 10, 0.25, 9, 50);
   llenar.run(60, 20, 0.5, 18, 100);
+}
+
+// Empaque inicial de ANKARA (solo si la lista nunca se creó). Lo que está en 0 falta por completar.
+if (db.prepare('SELECT COUNT(*) AS n FROM empaques').get().n === 0) {
+  const e = db.prepare('INSERT INTO empaques (nombre, costo, rinde, tamanos, orden) VALUES (?, ?, ?, ?, ?)');
+  [
+    ['Bolsa de tela (precio del metro)', 0, 20, '30,50,100'],
+    ['Cinta de la bolsa (precio del metro)', 200, 2, '30,50,100'],
+    ['Hilo (tubo)', 500, 0, '30,50,100'],
+    ['Logo de la bolsa (hoja adhesiva)', 2000, 0, '30,50,100'],
+    ['Logo frasco 30 ml (hoja adhesiva)', 2000, 45, '30'],
+    ['Logo frasco 50 ml (hoja adhesiva)', 2000, 28, '50'],
+    ['Logo frasco 100 ml (hoja adhesiva)', 2000, 24, '100'],
+    ['Etiqueta del nombre (hoja adhesiva)', 2000, 30, '30,50,100'],
+    ['Tarjeta (hoja de opalina)', 1000, 9, '30,50,100'],
+    ['Tinta (costo aproximado por loción)', 0, 1, '30,50,100'],
+  ].forEach((x, i) => e.run(...x, i));
 }
 
 /** Ejecuta fn dentro de una transacción; si falla, no se guarda nada. */

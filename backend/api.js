@@ -129,6 +129,19 @@ function obtenerVenta(id) {
   return v;
 }
 
+const qEmpaques = db.prepare('SELECT * FROM empaques ORDER BY orden, id');
+/** Costo de empaque de una loción de cierto tamaño (bolsa, logos, tarjeta…). */
+function costoEmpaque(ml) {
+  const items = qEmpaques.all()
+    .filter(e => e.tamanos.split(',').map(Number).includes(ml))
+    .map(e => ({ nombre: e.nombre, costo: e.costo > 0 && e.rinde > 0 ? Math.round((e.costo / e.rinde) * 100) / 100 : 0 }));
+  return {
+    items,
+    total: Math.round(items.reduce((s, i) => s + i.costo, 0)),
+    faltan: items.filter(i => !i.costo).map(i => i.nombre),
+  };
+}
+
 /** Lo que gasta preparar una venta según la receta de su tamaño. */
 function checklist(venta) {
   const receta = q.receta.get(venta.tamano_ml);
@@ -162,11 +175,13 @@ function checklist(venta) {
   agregar(q.frasco.get(venta.tamano_ml), 1, null, { conMerma: false });
   const recetaIncompleta = !receta.esencia || !receta.alcohol;
   const usados = items.filter(i => i.necesita > 0);
+  const empaque = costoEmpaque(venta.tamano_ml);
   return {
     items,
     recetaIncompleta,
     faltan: usados.filter(i => !i.alcanza),
-    costo: Math.round(usados.reduce((s, i) => s + i.costo, 0)),
+    empaque,
+    costo: Math.round(usados.reduce((s, i) => s + i.costo, 0) + empaque.total),
     // Insumos que se gastan pero no tienen costo registrado (el costo quedaría incompleto).
     sinCosto: usados.filter(i => !i.costo).map(i => i.nombre),
   };
@@ -501,6 +516,44 @@ ruta('PUT', '/recetas', ({ body }) => {
   return { recetas: q.recetas.all() };
 });
 
+// Empaque por loción
+const conPorLocion = () => ({
+  empaques: qEmpaques.all().map(e => ({
+    ...e,
+    tamanos: e.tamanos.split(',').map(Number),
+    por_locion: e.costo > 0 && e.rinde > 0 ? Math.round((e.costo / e.rinde) * 100) / 100 : 0,
+  })),
+  total: Object.fromEntries(TAMANOS.map(t => [t, costoEmpaque(t).total])),
+});
+ruta('GET', '/empaques', conPorLocion);
+
+ruta('PUT', '/empaques', ({ body }) => {
+  if (!Array.isArray(body.empaques) || body.empaques.length > 50) throw new HttpError(400, 'Lista de empaques no válida.');
+  const limpios = body.empaques.map((e, i) => {
+    const tam = (Array.isArray(e.tamanos) ? e.tamanos : []).map(Number).filter(t => TAMANOS.includes(t));
+    if (!tam.length) throw new HttpError(400, `Elige al menos un tamaño para "${e.nombre || 'empaque'}".`);
+    const vacio = v => (v === '' || v === undefined || v === null ? 0 : v);
+    return {
+      nombre: texto(e.nombre, 'nombre', { requerido: true, max: 80 }),
+      costo: numero(String(vacio(e.costo)).replace(/[^\d]/g, '') || 0, 'precio', { min: 0 }),
+      rinde: numero(vacio(e.rinde), 'rinde', { min: 0, max: 100000 }),
+      tamanos: [...new Set(tam)].sort((a, b) => a - b).join(','),
+      orden: i,
+    };
+  });
+  transaccion(() => {
+    db.exec('DELETE FROM empaques');
+    const ins = db.prepare('INSERT INTO empaques (nombre, costo, rinde, tamanos, orden) VALUES (?, ?, ?, ?, ?)');
+    for (const e of limpios) ins.run(e.nombre, e.costo, e.rinde, e.tamanos, e.orden);
+  });
+  return conPorLocion();
+});
+
+// Gastos de empaque (tela, cinta, hilo, papel, tinta): ya van dentro del costo de cada loción,
+// así que la ganancia no los vuelve a restar. En Finanzas sí cuentan como dinero que salió.
+const CATEGORIAS_EMPAQUE = ['Bolsas / tela', 'Cinta', 'Hilo', 'Papel y etiquetas', 'Tinta'];
+const CATS_EMPAQUE = CATEGORIAS_EMPAQUE.map(c => `'${c}'`).join(',');
+
 // Resumen general (sin ?mes) o de un mes (?mes=2026-12).
 // Cuentan como vendidas las lociones preparadas o entregadas (ya gastaron insumos).
 const rq = {
@@ -573,6 +626,7 @@ const rq = {
   ),
   caja: db.prepare(
     `SELECT COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) AS gastos,
+            COALESCE(SUM(CASE WHEN tipo = 'gasto' AND categoria IN (${CATS_EMPAQUE}) THEN monto END), 0) AS gastos_empaque,
             COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto END), 0) AS ingresos
      FROM caja WHERE (:mes IS NULL OR substr(fecha, 1, 7) = :mes)`,
   ),
@@ -591,6 +645,7 @@ const rq = {
   cajaPorMes: db.prepare(
     `SELECT substr(fecha, 1, 7) AS mes,
             COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto END), 0) AS gastos,
+            COALESCE(SUM(CASE WHEN tipo = 'gasto' AND categoria IN (${CATS_EMPAQUE}) THEN monto END), 0) AS gastos_empaque,
             COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto END), 0) AS ingresos
      FROM caja GROUP BY mes`,
   ),
@@ -688,7 +743,7 @@ ruta('GET', '/resumen', ({ url }) => {
     || meses.set(m, { mes: m, n: 0, total: 0, costo: 0, compras: 0, gastos: 0, ingresos: 0 }).get(m);
   for (const r of rq.ventasPorMes.all()) Object.assign(fila(r.mes), { n: r.n, total: r.total, costo: r.costo });
   for (const r of rq.comprasPorMes.all()) fila(r.mes).compras = r.total;
-  for (const r of rq.cajaPorMes.all()) Object.assign(fila(r.mes), { gastos: r.gastos, ingresos: r.ingresos });
+  for (const r of rq.cajaPorMes.all()) Object.assign(fila(r.mes), { gastos: r.gastos - r.gastos_empaque, ingresos: r.ingresos });
   fila(hoy().slice(0, 7));
   // Ganancia: ventas − costo de lo vendido − otros gastos (empaques, envíos…).
   // Balance: todo el dinero que entró − todo el que salió.
@@ -719,8 +774,8 @@ ruta('GET', '/resumen', ({ url }) => {
     salidas,
     entradas,
     mes,
-    ventas: { ...ventas, ganancia: ventas.total - ventas.costo - caja.gastos },
-    otros: { ...caja, porCategoria },
+    ventas: { ...ventas, ganancia: ventas.total - ventas.costo - (caja.gastos - caja.gastos_empaque) },
+    otros: { ...caja, gastos: caja.gastos - caja.gastos_empaque, porCategoria },
     dinero: {
       entro: ventas.total + caja.ingresos,
       salio: compras.total + caja.gastos,

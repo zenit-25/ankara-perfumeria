@@ -143,6 +143,25 @@
   $hoja.addEventListener('click', e => {
     if (e.target === $hoja || e.target.closest('.cerrar')) cerrarHoja();
   });
+  // Botón de pago en el detalle de una venta (y en "por cobrar" de Finanzas).
+  $vista.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pago-venta]');
+    if (!b) return;
+    e.preventDefault();
+    const pagada = b.dataset.pagada !== '1';
+    if (!pagada && !confirm('¿Marcar esta venta como pendiente de pago?')) return;
+    b.disabled = true;
+    try {
+      await api('PATCH', `/ventas/${b.dataset.pagoVenta}`, { pagada });
+      aviso(pagada ? 'Marcada como pagada' : 'Marcada como pendiente de pago');
+      const [sec, id] = location.hash.slice(1).split('/');
+      if (sec === 'venta') vistaVenta(id);
+      else refrescar();
+    } catch (e2) {
+      fallo(e2);
+      b.disabled = false;
+    }
+  });
 
   async function cargarCatalogo() {
     if (catalogo.length) return;
@@ -284,7 +303,12 @@
           <div class="principal">${esc(nombreEsencia(v))}</div>
           <div class="sec">${v.tamano_ml} ml · ${fechaCorta(v.fecha)}${v.cliente ? ' · ' + esc(v.cliente) : ''}</div>
         </div>
-        <div class="der"><div class="cant">${pesos(v.precio)}</div></div>
+        <div class="der"><div class="cant">${pesos(v.precio)}</div>
+          ${v.estado === 'por_preparar'
+            ? (v.pagada_en ? '<span class="etiqueta verde">Pagada</span>' : '')
+            : `<button class="pago ${v.pagada_en ? 'si' : ''}" data-pago="${v.id}" data-pagada="${v.pagada_en ? 1 : 0}">
+                ${v.pagada_en ? '✓ Pagada' : '○ Sin pagar'}</button>`}
+        </div>
       </a>`).join('');
     const vacio = {
       por_preparar: 'No hay lociones por preparar. Toca + para registrar una venta.',
@@ -303,6 +327,29 @@
       pestanaVentas = b.dataset.p;
       vistaVentas();
     }));
+    // Chulito de pago: marca o desmarca sin abrir la venta.
+    $vista.onclick = async e => {
+      const b = e.target.closest('[data-pago]');
+      if (!b) return;
+      e.preventDefault();
+      const pagada = b.dataset.pagada !== '1';
+      b.disabled = true;
+      try {
+        await api('PATCH', `/ventas/${b.dataset.pago}`, { pagada });
+        b.dataset.pagada = pagada ? '1' : '0';
+        b.classList.toggle('si', pagada);
+        b.textContent = pagada ? '✓ Pagada' : '○ Sin pagar';
+        aviso(pagada ? 'Marcada como pagada' : 'Marcada como pendiente de pago');
+      } catch (e2) {
+        fallo(e2);
+      }
+      b.disabled = false;
+    };
+    const sinPagar = datos.ventas.filter(v => v.estado !== 'por_preparar' && !v.pagada_en);
+    if (pestanaVentas !== 'por_preparar' && sinPagar.length) {
+      $vista.querySelector('.lista').insertAdjacentHTML('beforebegin',
+        `<p class="ayuda" style="margin-top:0">${sinPagar.length} sin pagar · ${pesos(sinPagar.reduce((s, v) => s + v.precio, 0))}. Toca el chulito cuando te paguen.</p>`);
+    }
     document.getElementById('nueva').addEventListener('click', () => (location.hash = '#nueva'));
   }
 
@@ -456,6 +503,8 @@
           <span class="etiqueta ${est.clase}">${est.nombre}</span></div>
         </div>
         ${bloqueCostos(venta, lista)}
+        <button class="pago bloque ${venta.pagada_en ? 'si' : ''}" data-pago-venta="${venta.id}" data-pagada="${venta.pagada_en ? 1 : 0}">
+          ${venta.pagada_en ? `✓ Pagada el ${fechaCorta(new Date(Date.parse(venta.pagada_en) - 5 * 3600 * 1000).toISOString())}` : '○ Sin pagar · tocar cuando te paguen'}</button>
       </div>`;
 
     if (venta.estado === 'por_preparar') {
@@ -1155,7 +1204,24 @@
         <button class="btn" data-caja="gasto">− Gasto</button>
         <button class="btn" data-compra style="grid-column:span 2">🧪 Compra de insumos (esencias, frascos, alcohol…)</button>
       </div>
-      ${d.porPreparar ? `<p class="ayuda">Incluye ${d.porPreparar} ${d.porPreparar === 1 ? 'venta' : 'ventas'} por preparar: el dinero ya entró aunque la loción no esté lista.</p>` : ''}
+      ${d.pedidos.n ? `<a class="fila" href="#ventas" style="margin-top:12px">
+        <div><div class="principal">📋 ${d.pedidos.n} ${d.pedidos.n === 1 ? 'pedido' : 'pedidos'} por preparar</div>
+          <div class="sec">Sin pagar todavía: no se cuentan como ingreso</div></div>
+        <div class="der" style="color:var(--oro-claro);font-weight:700">${pesos(d.pedidos.total)}</div></a>` : ''}
+      ${d.porCobrar.length ? `<details class="proximo" style="margin-top:12px">
+        <summary><span>💳 Por cobrar</span>
+          <span class="etiqueta oro">${d.porCobrar.length} · ${pesos(d.porCobrar.reduce((s, v) => s + v.precio, 0))}</span></summary>
+        ${d.porCobrar.map(v => `
+          <div class="mov">
+            <div class="txt"><div>${esc(nombreEsencia({ ...v, esencia: v.nombre }))} ${v.tamano_ml} ml</div>
+              <div class="sec">${fechaCorta(v.fecha)} · ${v.estado === 'entregada' ? 'entregada' : 'preparada'}${v.cliente ? ' · ' + esc(v.cliente) : ''}</div></div>
+            <div class="der" style="flex-direction:column;align-items:flex-end">
+              <strong>${pesos(v.precio)}</strong>
+              <button class="pago" data-pago-venta="${v.id}" data-pagada="0">○ Sin pagar</button>
+            </div>
+          </div>`).join('')}
+        <p class="ayuda" style="padding:0 14px 10px">Lociones preparadas o entregadas que aún no te pagan. Toca el chulito cuando te paguen y pasa a "Entró".</p>
+      </details>` : ''}
       ${d.sinCosto.length ? `<div class="alerta info" style="margin-top:12px">
         <strong>${d.sinCosto.length} ${d.sinCosto.length === 1 ? 'compra no tiene' : 'compras no tienen'} valor</strong> y no se cuentan como salida. Toca para ponerle lo que pagaste:
         <div class="lista" style="margin-top:8px">${d.sinCosto.map(c => `

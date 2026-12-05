@@ -106,6 +106,12 @@ agregarColumna('movimientos', 'costo', 'REAL');
 agregarColumna('movimientos', 'proveedor', 'TEXT');
 // Costo de producción de la loción, guardado al prepararla.
 agregarColumna('ventas', 'costo', 'REAL');
+// Cuándo se recibió el pago (NULL = pendiente de pago). Al crear la columna, las ventas
+// ya entregadas se dan por pagadas en su fecha de entrega.
+if (!db.prepare('PRAGMA table_info(ventas)').all().some(c => c.name === 'pagada_en')) {
+  db.exec('ALTER TABLE ventas ADD COLUMN pagada_en TEXT');
+  db.exec(`UPDATE ventas SET pagada_en = COALESCE(entregada_en, preparada_en) WHERE estado = 'entregada'`);
+}
 // Merma por loción: alcohol para limpiar los implementos (ml) y % que se evapora o se pierde.
 agregarColumna('recetas', 'merma_alcohol', 'REAL NOT NULL DEFAULT 0');
 agregarColumna('recetas', 'merma_pct', 'REAL NOT NULL DEFAULT 0');

@@ -241,6 +241,14 @@ textarea { min-height: 70px; resize: vertical; }
   display: inline-flex; align-items: center; justify-content: center; color: var(--suave); text-decoration: none;
 }
 
+/* Chulito de pago */
+.pago {
+  margin-top: 6px; padding: 6px 11px; border-radius: 999px; font-size: .8rem; font-weight: 700; cursor: pointer;
+  border: 1px solid rgba(201, 162, 74, .6); background: transparent; color: var(--oro-claro);
+}
+.pago.bloque { display: block; width: 100%; margin-top: 12px; padding: 11px; font-size: .9rem; border-radius: 12px; }
+.pago.si { border-color: rgba(92, 191, 122, .6); background: rgba(92, 191, 122, .12); color: var(--verde); }
+
 /* Próximo a comprar */
 .proximo { background: var(--panel); border: 1px solid rgba(201, 162, 74, .5); border-radius: var(--radio); overflow: hidden; }
 .proximo summary {

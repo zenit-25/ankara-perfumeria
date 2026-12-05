@@ -287,6 +287,11 @@ ruta('GET', '/ventas/(\\d+)', ({ params }) => {
 
 ruta('PATCH', '/ventas/(\\d+)', ({ params, body }) => {
   const venta = obtenerVenta(params[0]);
+  if (body.pagada !== undefined) {
+    // Marcar como pagada (con la fecha de hoy) o volver a pendiente de pago.
+    db.prepare('UPDATE ventas SET pagada_en = ? WHERE id = ?').run(body.pagada ? ahora() : null, venta.id);
+    return { venta: obtenerVenta(venta.id) };
+  }
   if (body.estado !== undefined) {
     // Solo se cambia entre preparada <-> entregada; preparar/deshacer tienen su propia ruta.
     if (body.estado === 'entregada' && venta.estado === 'preparada') {
@@ -794,13 +799,25 @@ ruta('DELETE', '/caja/(\\d+)', ({ params }) => {
 });
 
 // ---------- Finanzas: todo el dinero que entra y sale ----------
-// Entradas: cada venta registrada (sin importar si ya se preparó) y otros ingresos.
+// Entradas: ventas marcadas como pagadas (en la fecha del pago) y otros ingresos.
+// Lo que falta por cobrar y los pedidos por preparar se muestran aparte.
 // Salidas: compras de insumos con valor y otros gastos.
 const fq = {
   ventas: db.prepare(
-    `SELECT v.id, v.fecha, v.precio AS monto, v.tamano_ml, v.estado, v.cliente, i.nombre, i.codigo
+    `SELECT v.id, date(v.pagada_en, '-5 hours') AS fecha, v.precio AS monto, v.tamano_ml, v.estado, v.cliente, i.nombre, i.codigo
      FROM ventas v JOIN insumos i ON i.id = v.esencia_id
-     WHERE (:mes IS NULL OR substr(v.fecha, 1, 7) = :mes) ORDER BY v.fecha DESC, v.id DESC`,
+     WHERE v.pagada_en IS NOT NULL AND (:mes IS NULL OR substr(date(v.pagada_en, '-5 hours'), 1, 7) = :mes)
+     ORDER BY 2 DESC, v.id DESC`,
+  ),
+  pedidos: db.prepare(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(precio), 0) AS total FROM ventas
+     WHERE estado = 'por_preparar' AND pagada_en IS NULL`,
+  ),
+  // Lociones ya preparadas o entregadas que no se han pagado (de cualquier fecha).
+  porCobrar: db.prepare(
+    `SELECT v.id, v.fecha, v.precio, v.tamano_ml, v.estado, v.cliente, i.nombre, i.codigo
+     FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+     WHERE v.estado IN ('preparada','entregada') AND v.pagada_en IS NULL ORDER BY v.fecha, v.id`,
   ),
   comprasSinCosto: db.prepare(
     `SELECT m.id, date(m.fecha, '-5 hours') AS fecha, m.delta AS cantidad, m.proveedor,
@@ -810,7 +827,10 @@ const fq = {
        AND (:mes IS NULL OR substr(date(m.fecha, '-5 hours'), 1, 7) = :mes)
      ORDER BY m.id DESC`,
   ),
-  ventasMes: db.prepare(`SELECT substr(fecha, 1, 7) AS mes, SUM(precio) AS total FROM ventas GROUP BY mes`),
+  ventasMes: db.prepare(
+    `SELECT substr(date(v.pagada_en, '-5 hours'), 1, 7) AS mes, SUM(v.precio) AS total FROM ventas v
+     WHERE v.pagada_en IS NOT NULL GROUP BY mes`,
+  ),
   movimiento: db.prepare(`SELECT * FROM movimientos WHERE id = ? AND motivo = 'compra'`),
   ponerCostoMov: db.prepare('UPDATE movimientos SET costo = ? WHERE id = ?'),
 };
@@ -829,7 +849,7 @@ ruta('GET', '/finanzas', ({ url }) => {
     ...ventas.map(v => ({
       clase: 'venta', id: v.id, fecha: v.fecha, monto: v.monto, entra: true, categoria: 'Ventas de lociones',
       titulo: `Venta: ${nombre(v)} ${v.tamano_ml} ml`,
-      detalle: [v.cliente, v.estado === 'por_preparar' ? 'por preparar' : null].filter(Boolean).join(' · '),
+      detalle: [v.cliente, { por_preparar: 'pagada por adelantado', preparada: 'preparada', entregada: 'entregada' }[v.estado]].filter(Boolean).join(' · '),
     })),
     ...compras.map(c => ({
       clase: 'compra', id: c.id, fecha: c.fecha, monto: c.monto, entra: false, categoria: NOMBRE_TIPO[c.tipo_insumo] || 'Insumos',
@@ -880,7 +900,8 @@ ruta('GET', '/finanzas', ({ url }) => {
     // Lo que hay en caja al final del período (todo lo anterior incluido).
     acumulado: mes ? (porMes.find(m => m.mes === mes)?.acumulado ?? 0) : entro - salio,
     entradas, salidas, movimientos,
-    porPreparar: ventas.filter(v => v.estado === 'por_preparar').length,
+    pedidos: fq.pedidos.get(),
+    porCobrar: fq.porCobrar.all(),
     sinCosto: fq.comprasSinCosto.all(p),
     porMes,
   };

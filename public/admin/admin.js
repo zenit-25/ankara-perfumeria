@@ -33,6 +33,10 @@
     const [a, m, d] = f.slice(0, 10).split('-');
     return `${d}/${m}/${a}`;
   };
+  const fechaLarga = f => {
+    const t = new Date(f.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
+    return f.slice(0, 10) === hoy() ? `Hoy · ${t}` : t.charAt(0).toUpperCase() + t.slice(1);
+  };
   const normal = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const nombreEsencia = v => `${v.codigo ? v.codigo + ' · ' : ''}${v.esencia}`;
 
@@ -79,6 +83,47 @@
     $vista.innerHTML = html;
     if (titulo) $titulo.textContent = titulo;
     window.scrollTo(0, 0);
+    if (document.getElementById('proximo')) cargarProximo();
+  }
+
+  // ---------- Próximo a comprar (panel desplegable) ----------
+  let proximoAbierto = false;
+  const PROXIMO = `<details class="proximo" id="proximo">
+      <summary><span>🛒 Próximo a comprar</span><span class="sec" id="proximo-n">…</span></summary>
+      <div id="proximo-lista"><p class="ayuda">Cargando…</p></div></details>`;
+
+  async function cargarProximo() {
+    const $p = document.getElementById('proximo');
+    $p.open = proximoAbierto;
+    $p.addEventListener('toggle', () => (proximoAbierto = $p.open));
+    let d;
+    try {
+      d = await api('GET', '/proximo-compra');
+    } catch {
+      document.getElementById('proximo-n').textContent = '';
+      return;
+    }
+    if (!document.body.contains($p)) return;
+    const ya = d.items.filter(i => i.nivel === 'ya').length;
+    document.getElementById('proximo-n').innerHTML = d.items.length
+      ? `${ya ? `<span class="etiqueta rojo">${ya} ya</span> ` : ''}${d.items.length - ya ? `<span class="etiqueta oro">${d.items.length - ya} pronto</span>` : ''}`
+      : '<span class="etiqueta verde">Todo bien</span>';
+    document.getElementById('proximo-lista').innerHTML = d.items.length ? `
+      ${d.items.map(i => `
+        <div class="mov">
+          <span class="etiqueta ${i.nivel === 'ya' ? 'rojo' : 'oro'}" style="flex:none">${i.nivel === 'ya' ? 'Ya' : 'Pronto'}</span>
+          <div class="txt"><div>${esc(nombreInsumo(i))}</div>
+            <div class="sec">${i.disponible < 0 ? `Faltan ${cant(-i.disponible, i.unidad)}` : `Quedan ${cant(i.disponible, i.unidad)}`}${i.dias === null || i.dias < 1 || i.dias > 90 ? '' : ` · ~${i.dias} días`}</div></div>
+          <div class="der" style="flex-direction:column;align-items:flex-end">
+            <strong>${cant(i.sugerido, i.unidad)}</strong>
+            ${i.costo_estimado ? `<span class="sec">~${pesos(i.costo_estimado)}</span>` : ''}
+          </div>
+        </div>`).join('')}
+      <div class="mov" style="font-weight:700"><div class="txt">Total aproximado</div>
+        <div class="der">${pesos(d.total_estimado)}</div></div>
+      ${d.sin_precio ? `<p class="ayuda" style="padding:0 14px">${d.sin_precio} sin precio conocido (aún no tienen compras con valor).</p>` : ''}
+      <p class="ayuda" style="padding:0 14px 10px">Cantidades para unos 30 días según lo que se ha vendido.</p>`
+      : '<p class="ayuda" style="padding:4px 14px 12px">Nada urgente: todo alcanza para más de un mes.</p>';
   }
 
   function marcarNav(sec) {
@@ -207,9 +252,19 @@
     if ($nav.hidden) return;
     cerrarHoja();
     const [sec, id] = location.hash.slice(1).split('/');
-    const vistas = { ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario, resumen: () => vistaResumen(id), recetas: vistaRecetas, mas: vistaMas };
-    marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec);
+    const vistas = {
+      ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario,
+      resumen: () => vistaResumen(id), finanzas: () => vistaFinanzas(id), recetas: vistaRecetas, mas: vistaMas,
+    };
+    marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec === 'recetas' ? 'mas' : sec);
     (vistas[sec] || vistaVentas)();
+  }
+  // Vuelve a pintar la vista actual sin cerrar nada más (después de guardar algo).
+  function refrescar() {
+    const [sec, id] = location.hash.slice(1).split('/');
+    if (sec === 'inventario') vistaInventario();
+    else if (sec === 'finanzas') vistaFinanzas(id);
+    else if (sec === 'resumen') vistaResumen(id);
   }
   window.addEventListener('hashchange', router);
 
@@ -600,7 +655,8 @@
     const esencias = insumos.filter(i => i.tipo === 'esencia');
     const reponer = insumos.filter(i => i.por_reponer || i.cantidad < 0);
     pintar(`
-      <div class="acciones" style="margin-top:0"><button class="btn oro grande" id="compra">+ Registrar compra</button></div>
+      ${PROXIMO}
+      <div class="acciones" style="margin-top:12px"><button class="btn oro grande" id="compra">+ Registrar compra</button></div>
       ${reponer.length ? `<div class="alerta" style="margin-top:12px">Por reponer: ${reponer.map(i => esc(i.nombre)).join(', ')}</div>` : ''}
       <h2>Alcohol, fijador y potenciador</h2>
       <div class="lista">${basicos.map(fila).join('')}</div>
@@ -709,11 +765,11 @@
         aviso(`${elegido.nombre}: +${cant(datos.cantidad, elegido.unidad || 'g')}`);
         if (accion === 'otra') {
           const { insumos: nuevos } = await api('GET', '/insumos');
-          if (location.hash === '#inventario') vistaInventario();
+          refrescar();
           hojaCompra(nuevos, { soloEsencia, proveedor: datos.proveedor });
         } else {
           cerrarHoja();
-          if (location.hash === '#inventario') vistaInventario();
+          refrescar();
         }
       } catch (e2) {
         mostrar(e2.message);
@@ -898,7 +954,7 @@
           descripcion: f.descripcion.value, proveedor: f.proveedor?.value,
         });
         aviso(`${esGasto ? 'Gasto' : 'Ingreso'} guardado: ${pesos(monto)}`);
-        if (location.hash.startsWith('#resumen')) vistaResumen(location.hash.split('/')[1]);
+        refrescar();
         if (accion === 'otra') hojaCaja(tipo, { categoria: cat, fecha: f.fecha.value });
         else cerrarHoja();
       } catch (e2) {
@@ -908,42 +964,24 @@
     });
   }
 
+  // Selector de mes compartido por Resumen y Finanzas.
+  const selectorMes = (meses, mes) => `
+      <div class="selector-mes">
+        <button class="${mes ? '' : 'activo'}" data-mes="">General</button>
+        ${meses.map(m => `<button class="${m.mes === mes ? 'activo' : ''}" data-mes="${m.mes}">${nombreMes(m.mes)}</button>`).join('')}
+      </div>`;
+
   async function vistaResumen(mesParam) {
     const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : null;
     pintar('<p class="cargando">Calculando…</p>', 'Resumen');
-    let d, registros, compras;
+    let d;
     try {
-      [d, { registros, compras }] = await Promise.all([
-        api('GET', `/resumen${mes ? '?mes=' + mes : ''}`),
-        api('GET', `/caja${mes ? '?mes=' + mes : ''}`),
-      ]);
+      d = await api('GET', `/resumen${mes ? '?mes=' + mes : ''}`);
     } catch (e) {
       return fallo(e);
     }
     const v = d.ventas;
     const o = d.otros;
-    const din = d.dinero;
-    // Una fila por categoría con su barra proporcional al total.
-    const desglose = (c, total, color) => `
-      <div class="tarjeta" style="margin:0;padding:11px 14px">
-        <div style="display:flex;justify-content:space-between;gap:8px">
-          <span>${esc(c.categoria)} <span class="sec">· ${c.n}${c.insumo ? ' compra' + (c.n === 1 ? '' : 's') : ''}</span></span>
-          <strong style="color:var(--${color})">${pesos(c.total)}
-            <span class="sec" style="font-weight:400">${total > 0 ? Math.round((c.total / total) * 100) : 0}%</span></strong>
-        </div>
-        <div class="barra-top" style="background:var(--${color});width:${total > 0 ? Math.max(2, Math.round((c.total / total) * 100)) : 0}%"></div>
-      </div>`;
-    // Lista unificada: gastos/ingresos registrados + compras de insumos, del más reciente al más antiguo.
-    const movs = [
-      ...registros.map(r => ({
-        fecha: r.fecha, orden: r.id, monto: r.monto, signo: r.tipo === 'gasto' ? '−' : '+', borrar: r.id,
-        texto: [esc(r.categoria), r.descripcion && esc(r.descripcion), r.proveedor && esc(r.proveedor)].filter(Boolean).join(' · '),
-      })),
-      ...compras.map(c => ({
-        fecha: c.fecha, orden: 0, monto: c.monto, signo: '−',
-        texto: [`Compra: ${esc(nombreInsumo(c))}`, cant(c.cantidad, c.unidad), c.proveedor && esc(c.proveedor)].filter(Boolean).join(' · '),
-      })),
-    ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
     const margen = v.total > 0 ? Math.round((v.ganancia / v.total) * 100) : 0;
     const listaPerfumes = lista => {
       const orden = [...lista].sort((a, b) => ordenPerfume === 'ganancia'
@@ -985,25 +1023,21 @@
     };
     const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
     pintar(`
-      <div class="selector-mes">
-        <button class="${mes ? '' : 'activo'}" data-mes="">General</button>
-        ${d.porMes.map(m => `<button class="${m.mes === mes ? 'activo' : ''}" data-mes="${m.mes}">${nombreMes(m.mes)}</button>`).join('')}
-      </div>
-      <div class="acciones fila2" style="margin-top:0;margin-bottom:6px">
-        <button class="btn" data-caja="gasto">− Registrar gasto</button>
-        <button class="btn" data-caja="ingreso">+ Registrar ingreso</button>
-      </div>
+      ${selectorMes(d.porMes, mes)}
       <h2>${mes ? nombreMes(mes) : 'Todo el tiempo'}</h2>
       <div class="kpis">
         <div class="kpi destacado"><div class="t">Ganancia</div>
           <div class="v ${v.ganancia < 0 ? 'neg' : ''}">${pesos(v.ganancia)}</div>
           <div class="s">${v.total > 0 ? `Margen ${margen}% · ventas − costo de lo vendido − otros gastos` : 'Aún no hay lociones preparadas en este período'}</div></div>
-        <div class="kpi"><div class="t">Ventas</div><div class="v">${pesos(v.total)}</div><div class="s">${v.n} ${v.n === 1 ? 'loción' : 'lociones'}</div></div>
-        <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">esencias, insumos y frascos</div></div>
+        <div class="kpi"><div class="t">Ventas preparadas</div><div class="v">${pesos(v.total)}</div><div class="s">${v.n} ${v.n === 1 ? 'loción' : 'lociones'}</div></div>
+        <div class="kpi"><div class="t">Costo de lo vendido</div><div class="v">${pesos(v.costo)}</div><div class="s">esencias, insumos, frascos y merma</div></div>
         <div class="kpi"><div class="t">Otros gastos</div><div class="v">${pesos(o.gastos)}</div><div class="s">bolsas, cinta, etiquetas…</div></div>
         <div class="kpi"><div class="t">Pendientes</div><div class="v">${d.pendientes.n}</div><div class="s">por preparar · ${pesos(d.pendientes.total)}</div></div>
       </div>
       ${v.sin_costo ? `<p class="ayuda">${v.sin_costo} ${v.sin_costo === 1 ? 'loción no tiene' : 'lociones no tienen'} costo registrado (se prepararon sin costos en el inventario), así que la ganancia real es algo menor.</p>` : ''}
+      <a class="fila" href="#finanzas${mes ? '/' + mes : ''}" style="margin-top:10px">
+        <div><div class="principal">💰 Entradas y salidas de dinero</div><div class="sec">Todo lo que entró y salió, en Finanzas</div></div>
+        <div class="der">›</div></a>
 
       <h2>Ganancia por perfume</h2>
       ${d.porPerfume.length ? `
@@ -1012,39 +1046,13 @@
           <button data-orden="ganancia" class="${ordenPerfume === 'ganancia' ? 'activo' : ''}">Más ganancia</button>
         </div>
         <div class="lista" id="perfumes">${listaPerfumes(d.porPerfume)}</div>`
-        : '<p class="vacio">Sin lociones vendidas en este período.</p>'}
+        : '<p class="vacio">Sin lociones preparadas en este período.</p>'}
 
       <h2>Qué comprar primero</h2>
       ${d.prioridad.length ? `<div class="lista">${d.prioridad.slice(0, 25).map(tarjetaPrioridad).join('')}</div>
         <p class="ayuda">Según lo que se vendió en los últimos 60 días, lo que queda en bodega y las lociones por preparar.
         Lo sugerido alcanza para unos 30 días (mínimo 3 lociones de 50 ml).</p>`
         : '<p class="vacio">Cuando registres ventas, aquí verás qué esencias conviene comprar primero.</p>'}
-
-      <h2>Dinero que entró y salió</h2>
-      <div class="kpis">
-        <div class="kpi"><div class="t">Entró</div><div class="v" style="color:var(--verde)">${pesos(din.entro)}</div>
-          <div class="s">ventas${o.ingresos ? ` + ${pesos(o.ingresos)} otros ingresos` : ''}</div></div>
-        <div class="kpi"><div class="t">Salió</div><div class="v" style="color:var(--rojo)">${pesos(din.salio)}</div>
-          <div class="s">${pesos(d.compras.total)} insumos + ${pesos(o.gastos)} otros</div></div>
-        <div class="kpi destacado"><div class="t">Balance</div><div class="v ${din.balance < 0 ? 'neg' : ''}">${pesos(din.balance)}</div>
-          <div class="s">todo lo que entró menos todo lo que salió</div></div>
-      </div>
-
-      <h2>¿En qué se gastó?</h2>
-      ${d.salidas.length ? `<div class="lista">${d.salidas.map(c => desglose(c, din.salio, 'rojo')).join('')}</div>`
-        : '<p class="vacio">No hay gastos con valor en este período.</p>'}
-
-      <h2>¿De dónde entró?</h2>
-      ${d.entradas.length ? `<div class="lista">${d.entradas.map(c => desglose(c, din.entro, 'verde')).join('')}</div>`
-        : '<p class="vacio">No ha entrado dinero en este período.</p>'}
-
-      <h2>Detalle de gastos e ingresos</h2>
-      ${movs.length ? `<div class="historial tarjeta">${movs.map(m => `
-        <div><span>${fechaCorta(m.fecha)} · ${m.texto}</span>
-          <span style="white-space:nowrap"><strong style="color:var(--${m.signo === '+' ? 'verde' : 'rojo'})">${m.signo}${pesos(m.monto)}</strong>
-          ${m.borrar ? `<button class="mini-borrar" data-borrar="${m.borrar}" aria-label="Borrar">×</button>` : ''}</span></div>`).join('')}</div>
-        <p class="ayuda">Las compras de insumos se corrigen desde Inventario. Las ventas están en Ventas.</p>`
-        : '<p class="vacio">Nada registrado en este período.</p>'}
 
       <h2>Por tamaño</h2>
       <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
@@ -1058,21 +1066,17 @@
         ${d.inventario.reponer.map(r => `${esc(nombreInsumo(r))} (${cant(r.cantidad, r.unidad)})`).join(', ')}</div>` : ''}
 
       ${mes ? '' : `
-        <h2>Mes a mes</h2>
+        <h2>Ganancia mes a mes</h2>
         <div class="tarjeta" style="overflow-x:auto">
           <table class="tabla">
-            <thead><tr><th>Mes</th><th>Ventas</th><th>Costo</th><th>Otros gastos</th><th>Ganancia</th><th>Balance</th></tr></thead>
+            <thead><tr><th>Mes</th><th>Ventas</th><th>Costo</th><th>Otros gastos</th><th>Ganancia</th></tr></thead>
             <tbody>${d.porMes.map(m => `<tr data-mes="${m.mes}" style="cursor:pointer">
               <td>${nombreMes(m.mes)}<div class="sec">${m.n} lociones</div></td>
               <td>${pesos(m.total)}</td><td>${pesos(m.costo)}</td><td>${pesos(m.gastos)}</td>
-              <td style="color:${m.ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.ganancia)}</td>
-              <td style="color:${m.balance < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.balance)}</td></tr>`).join('')}</tbody>
+              <td style="color:${m.ganancia < 0 ? 'var(--rojo)' : 'var(--verde)'}">${pesos(m.ganancia)}</td></tr>`).join('')}</tbody>
           </table>
-          <p class="ayuda">Balance = ventas + otros ingresos − compras de insumos − otros gastos.</p>
         </div>`}`, 'Resumen');
-    $vista.onclick = async e => {
-      const caja = e.target.closest('[data-caja]');
-      if (caja) return hojaCaja(caja.dataset.caja);
+    $vista.onclick = e => {
       const ord = e.target.closest('[data-orden]');
       if (ord) {
         ordenPerfume = ord.dataset.orden;
@@ -1080,22 +1084,179 @@
         document.getElementById('perfumes').innerHTML = listaPerfumes(d.porPerfume);
         return;
       }
+      const b = e.target.closest('[data-mes]');
+      if (b) location.hash = b.dataset.mes ? `#resumen/${b.dataset.mes}` : '#resumen';
+    };
+  }
+
+  // ---------- Finanzas ----------
+  let filtroFinanzas = 'todo';
+
+  async function vistaFinanzas(mesParam) {
+    const mes = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : null;
+    pintar('<p class="cargando">Cargando finanzas…</p>', 'Finanzas');
+    let d;
+    try {
+      d = await api('GET', `/finanzas${mes ? '?mes=' + mes : ''}`);
+    } catch (e) {
+      return fallo(e);
+    }
+    const desglose = (c, total, color) => `
+      <div class="tarjeta" style="margin:0;padding:11px 14px">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span>${esc(c.categoria)} <span class="sec">· ${c.n}</span></span>
+          <strong style="color:var(--${color})">${pesos(c.total)}
+            <span class="sec" style="font-weight:400">${total > 0 ? Math.round((c.total / total) * 100) : 0}%</span></strong>
+        </div>
+        <div class="barra-top" style="background:var(--${color});width:${total > 0 ? Math.max(2, Math.round((c.total / total) * 100)) : 0}%"></div>
+      </div>`;
+    const ICONOS = { venta: '🧾', compra: '🧪', gasto: '📦', ingreso: '💵' };
+    // Movimientos agrupados por día, con el neto de cada día.
+    const libro = () => {
+      const lista = d.movimientos.filter(m => filtroFinanzas === 'todo' || (filtroFinanzas === 'entradas') === m.entra);
+      if (!lista.length) return '<p class="vacio">Nada en este período.</p>';
+      const dias = [];
+      for (const m of lista) {
+        if (!dias.length || dias[dias.length - 1].fecha !== m.fecha) dias.push({ fecha: m.fecha, items: [] });
+        dias[dias.length - 1].items.push(m);
+      }
+      return dias.map(dia => {
+        const neto = dia.items.reduce((s, m) => s + (m.entra ? m.monto : -m.monto), 0);
+        return `
+        <div class="dia">
+          <div class="dia-cab"><span>${fechaLarga(dia.fecha)}</span>
+            <span style="color:var(--${neto < 0 ? 'rojo' : 'verde'})">${neto > 0 ? '+' : ''}${pesos(neto)}</span></div>
+          ${dia.items.map(m => `
+            <div class="mov">
+              <span class="ico">${ICONOS[m.clase]}</span>
+              <div class="txt"><div>${esc(m.titulo)}</div>${m.detalle ? `<div class="sec">${esc(m.detalle)}</div>` : ''}</div>
+              <div class="der">
+                <strong style="color:var(--${m.entra ? 'verde' : 'rojo'})">${m.entra ? '+' : '−'}${pesos(m.monto)}</strong>
+                ${m.clase === 'gasto' || m.clase === 'ingreso' ? `<button class="mini-borrar" data-borrar="${m.id}" aria-label="Borrar">×</button>` : ''}
+                ${m.clase === 'venta' ? `<a class="mini-ir" href="#venta/${m.id}" aria-label="Ver venta">›</a>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>`;
+      }).join('');
+    };
+
+    pintar(`
+      ${selectorMes(d.porMes, mes)}
+      ${PROXIMO}
+      <div class="kpis" style="margin-top:12px">
+        <div class="kpi"><div class="t">Entró</div><div class="v" style="color:var(--verde)">${pesos(d.entro)}</div></div>
+        <div class="kpi"><div class="t">Salió</div><div class="v" style="color:var(--rojo)">${pesos(d.salio)}</div></div>
+        <div class="kpi destacado"><div class="t">${mes ? `Quedó en ${nombreMes(mes).split(' ')[0].toLowerCase()}` : 'Saldo total'}</div>
+          <div class="v ${d.saldo < 0 ? 'neg' : ''}">${pesos(d.saldo)}</div>
+          <div class="s">${mes ? `Caja acumulada al final del mes: <strong>${pesos(d.acumulado)}</strong>` : 'todo lo que entró menos todo lo que salió'}</div></div>
+      </div>
+      <div class="acciones" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+        <button class="btn" data-caja="ingreso">+ Ingreso</button>
+        <button class="btn" data-caja="gasto">− Gasto</button>
+        <button class="btn" data-compra style="grid-column:span 2">🧪 Compra de insumos (esencias, frascos, alcohol…)</button>
+      </div>
+      ${d.porPreparar ? `<p class="ayuda">Incluye ${d.porPreparar} ${d.porPreparar === 1 ? 'venta' : 'ventas'} por preparar: el dinero ya entró aunque la loción no esté lista.</p>` : ''}
+      ${d.sinCosto.length ? `<div class="alerta info" style="margin-top:12px">
+        <strong>${d.sinCosto.length} ${d.sinCosto.length === 1 ? 'compra no tiene' : 'compras no tienen'} valor</strong> y no se cuentan como salida. Toca para ponerle lo que pagaste:
+        <div class="lista" style="margin-top:8px">${d.sinCosto.map(c => `
+          <button class="fila" data-sincosto="${c.id}" style="padding:10px 12px">
+            <div><div>${esc(nombreInsumo(c))}</div><div class="sec">${fechaCorta(c.fecha)} · ${cant(c.cantidad, c.unidad)}${c.proveedor ? ' · ' + esc(c.proveedor) : ''}</div></div>
+            <div class="der" style="color:var(--oro-claro)">Poner valor</div></button>`).join('')}</div></div>` : ''}
+
+      <h2>¿De dónde entró?</h2>
+      ${d.entradas.length ? `<div class="lista">${d.entradas.map(c => desglose(c, d.entro, 'verde')).join('')}</div>`
+        : '<p class="vacio">No ha entrado dinero en este período.</p>'}
+
+      <h2>¿En qué se gastó?</h2>
+      ${d.salidas.length ? `<div class="lista">${d.salidas.map(c => desglose(c, d.salio, 'rojo')).join('')}</div>`
+        : '<p class="vacio">No hay salidas con valor en este período.</p>'}
+
+      <h2>Movimientos</h2>
+      <div class="pestanas">
+        <button data-filtro="todo" class="${filtroFinanzas === 'todo' ? 'activo' : ''}">Todo</button>
+        <button data-filtro="entradas" class="${filtroFinanzas === 'entradas' ? 'activo' : ''}">Entradas</button>
+        <button data-filtro="salidas" class="${filtroFinanzas === 'salidas' ? 'activo' : ''}">Salidas</button>
+      </div>
+      <div id="libro">${libro()}</div>
+
+      ${mes ? '' : `
+        <h2>Mes a mes</h2>
+        <div class="tarjeta" style="overflow-x:auto">
+          <table class="tabla">
+            <thead><tr><th>Mes</th><th>Entró</th><th>Salió</th><th>Quedó</th><th>Caja</th></tr></thead>
+            <tbody>${d.porMes.map(m => `<tr data-mes="${m.mes}" style="cursor:pointer">
+              <td>${nombreMes(m.mes)}</td>
+              <td style="color:var(--verde)">${pesos(m.entro)}</td><td style="color:var(--rojo)">${pesos(m.salio)}</td>
+              <td style="color:var(--${m.saldo < 0 ? 'rojo' : 'verde'})">${pesos(m.saldo)}</td>
+              <td>${pesos(m.acumulado)}</td></tr>`).join('')}</tbody>
+          </table>
+          <p class="ayuda">Caja = lo acumulado desde el comienzo hasta el final de ese mes.</p>
+        </div>`}`, 'Finanzas');
+
+    $vista.onclick = async e => {
+      const caja = e.target.closest('[data-caja]');
+      if (caja) return hojaCaja(caja.dataset.caja);
+      if (e.target.closest('[data-compra]')) {
+        try {
+          const { insumos } = await api('GET', '/insumos');
+          hojaCompra(insumos);
+        } catch (e2) {
+          fallo(e2);
+        }
+        return;
+      }
+      const filtro = e.target.closest('[data-filtro]');
+      if (filtro) {
+        filtroFinanzas = filtro.dataset.filtro;
+        filtro.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('activo', b === filtro));
+        document.getElementById('libro').innerHTML = libro();
+        return;
+      }
+      const sc = e.target.closest('[data-sincosto]');
+      if (sc) return hojaValorCompra(d.sinCosto.find(c => c.id === Number(sc.dataset.sincosto)));
       const borrar = e.target.closest('[data-borrar]');
       if (borrar) {
-        const r = registros.find(x => x.id === Number(borrar.dataset.borrar));
-        if (!r || !confirm(`¿Borrar ${r.tipo === 'gasto' ? 'el gasto' : 'el ingreso'} "${r.categoria}" de ${pesos(r.monto)}?`)) return;
+        const r = d.movimientos.find(x => (x.clase === 'gasto' || x.clase === 'ingreso') && x.id === Number(borrar.dataset.borrar));
+        if (!r || !confirm(`¿Borrar ${r.clase === 'gasto' ? 'el gasto' : 'el ingreso'} "${r.titulo}" de ${pesos(r.monto)}?`)) return;
         try {
           await api('DELETE', `/caja/${r.id}`);
           aviso('Registro borrado');
-          vistaResumen(mes);
+          vistaFinanzas(mes);
         } catch (e2) {
           fallo(e2);
         }
         return;
       }
       const b = e.target.closest('[data-mes]');
-      if (b) location.hash = b.dataset.mes ? `#resumen/${b.dataset.mes}` : '#resumen';
+      if (b) location.hash = b.dataset.mes ? `#finanzas/${b.dataset.mes}` : '#finanzas';
     };
+  }
+
+  function hojaValorCompra(c) {
+    if (!c) return;
+    abrirHoja(`
+      <button class="cerrar" aria-label="Cerrar">×</button>
+      <h3>¿Cuánto pagaste?</h3>
+      <div class="sec">${esc(nombreInsumo(c))} · ${cant(c.cantidad, c.unidad)} · ${fechaCorta(c.fecha)}</div>
+      <form id="fvc">
+        <label for="costo">Valor total de esa compra</label>
+        <input id="costo" inputmode="numeric" required placeholder="$">
+        <p class="ayuda">También se actualiza el costo promedio del insumo.</p>
+        <div class="acciones"><button class="btn oro">Guardar</button></div>
+      </form>`);
+    document.getElementById('fvc').addEventListener('submit', async e => {
+      e.preventDefault();
+      const costo = e.target.costo.value.replace(/[^\d]/g, '');
+      if (!costo) return;
+      try {
+        await api('PATCH', `/movimientos/${c.id}`, { costo });
+        cerrarHoja();
+        aviso('Valor guardado');
+        refrescar();
+      } catch (e2) {
+        fallo(e2);
+      }
+    });
   }
 
   // ---------- Recetas ----------
@@ -1154,6 +1315,11 @@
   // ---------- Más ----------
   function vistaMas() {
     pintar(`
+      <h2>Recetas</h2>
+      <a class="fila" href="#recetas">
+        <div><div class="principal">⚖️ Recetas y merma</div><div class="sec">Cuánto lleva cada tamaño y precio de venta</div></div>
+        <div class="der">›</div></a>
+
       <h2>Copia de seguridad</h2>
       <p class="ayuda">Descarga todos tus datos (ventas, inventario y recetas). Guárdala en tu Drive o correo de vez en cuando.</p>
       <div class="acciones"><a class="btn" href="/api/admin/respaldo" download>⬇️ Descargar copia de seguridad</a></div>

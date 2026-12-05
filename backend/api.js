@@ -621,16 +621,61 @@ function prioridadCompra(porLocion) {
   }).sort((a, b) => orden[a.nivel] - orden[b.nivel] || b.vendidas - a.vendidas || a.disponible - b.disponible);
 }
 
+/** Esencia que gasta una loción de 50 ml (o 30 ml si no hay receta de 50), merma incluida. */
+function esenciaPorLocion() {
+  const r50 = q.receta.get(50);
+  const r = r50.esencia ? r50 : q.receta.get(30);
+  return (r.esencia || 0) * (1 + (r.merma_pct || 0) / 100);
+}
+
+const consumoBasicos = db.prepare(
+  `SELECT i.id, i.nombre, i.codigo, i.tipo, i.unidad, i.cantidad, i.minimo, i.costo_unitario,
+          COALESCE((SELECT -SUM(m.delta) FROM movimientos m WHERE m.insumo_id = i.id
+                    AND m.motivo IN ('preparacion','deshacer') AND m.fecha >= datetime('now', '-60 days')), 0) AS consumo
+   FROM insumos i WHERE i.activo = 1 AND i.tipo != 'esencia'`,
+);
+
+/**
+ * Lista corta de lo próximo a comprar: esencias en "Comprar ya" o "Pronto" y los demás
+ * insumos (alcohol, fijador, potenciador, frascos) que se acaban en menos de un mes,
+ * están en su mínimo o en negativo.
+ */
+function proximoCompra() {
+  const esencias = prioridadCompra(esenciaPorLocion())
+    .filter(e => e.nivel !== 'bien')
+    .map(e => ({ ...e, unidad: 'g', tipo: 'esencia' }));
+  const basicos = consumoBasicos.all().map(b => {
+    const diario = b.consumo / 60;
+    const dias = diario > 0 ? Math.max(0, Math.floor(b.cantidad / diario)) : null;
+    let nivel = 'bien';
+    if (b.cantidad < 0 || (b.minimo > 0 && b.cantidad <= b.minimo) || (dias !== null && dias < 15)) nivel = 'ya';
+    else if (dias !== null && dias < 30) nivel = 'pronto';
+    const paso = b.unidad === 'und' ? 1 : b.unidad === 'ml' ? 50 : 10;
+    const objetivo = Math.max(diario * 30, b.minimo * 2);
+    const sugerido = nivel === 'bien' ? 0 : Math.max(paso, Math.ceil((objetivo - b.cantidad) / paso) * paso);
+    return {
+      id: b.id, nombre: b.nombre, codigo: b.codigo, tipo: b.tipo, unidad: b.unidad, cantidad: b.cantidad,
+      disponible: b.cantidad, dias, nivel, sugerido,
+      costo_estimado: sugerido > 0 && b.costo_unitario > 0 ? Math.round(sugerido * b.costo_unitario) : null,
+    };
+  }).filter(b => b.nivel !== 'bien');
+  const orden = { ya: 0, pronto: 1 };
+  const items = [...esencias, ...basicos].sort((a, b) => orden[a.nivel] - orden[b.nivel]);
+  return {
+    items,
+    total_estimado: items.reduce((s, i) => s + (i.costo_estimado || 0), 0),
+    sin_precio: items.filter(i => !i.costo_estimado).length,
+  };
+}
+
+ruta('GET', '/proximo-compra', () => proximoCompra());
+
 ruta('GET', '/resumen', ({ url }) => {
   const mes = url.searchParams.get('mes') || null;
   if (mes && !/^\d{4}-\d{2}$/.test(mes)) throw new HttpError(400, 'Mes no válido.');
   const p = { mes };
   const ventas = rq.ventas.get(p);
-  const r50 = q.receta.get(50);
-  const r30 = q.receta.get(30);
-  const rBase = r50.esencia ? r50 : r30;
-  // Esencia que gasta una loción de 50 ml, incluida la merma.
-  const porLocion = (rBase.esencia || 0) * (1 + (rBase.merma_pct || 0) / 100);
+  const porLocion = esenciaPorLocion();
 
   // Meses con movimiento, para el selector, y la tabla mes a mes.
   const meses = new Map();
@@ -745,6 +790,119 @@ ruta('DELETE', '/caja/(\\d+)', ({ params }) => {
   const r = cq.uno.get(Number(params[0]));
   if (!r) throw new HttpError(404, 'Registro no encontrado.');
   cq.borrar.run(r.id);
+  return { ok: true };
+});
+
+// ---------- Finanzas: todo el dinero que entra y sale ----------
+// Entradas: cada venta registrada (sin importar si ya se preparó) y otros ingresos.
+// Salidas: compras de insumos con valor y otros gastos.
+const fq = {
+  ventas: db.prepare(
+    `SELECT v.id, v.fecha, v.precio AS monto, v.tamano_ml, v.estado, v.cliente, i.nombre, i.codigo
+     FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+     WHERE (:mes IS NULL OR substr(v.fecha, 1, 7) = :mes) ORDER BY v.fecha DESC, v.id DESC`,
+  ),
+  comprasSinCosto: db.prepare(
+    `SELECT m.id, date(m.fecha, '-5 hours') AS fecha, m.delta AS cantidad, m.proveedor,
+            i.nombre, i.codigo, i.unidad
+     FROM movimientos m JOIN insumos i ON i.id = m.insumo_id
+     WHERE m.motivo = 'compra' AND m.costo IS NULL
+       AND (:mes IS NULL OR substr(date(m.fecha, '-5 hours'), 1, 7) = :mes)
+     ORDER BY m.id DESC`,
+  ),
+  ventasMes: db.prepare(`SELECT substr(fecha, 1, 7) AS mes, SUM(precio) AS total FROM ventas GROUP BY mes`),
+  movimiento: db.prepare(`SELECT * FROM movimientos WHERE id = ? AND motivo = 'compra'`),
+  ponerCostoMov: db.prepare('UPDATE movimientos SET costo = ? WHERE id = ?'),
+};
+const NOMBRE_TIPO = { esencia: 'Esencias', frasco: 'Frascos', alcohol: 'Alcohol', fijador: 'Fijador', potenciador: 'Potenciador' };
+
+ruta('GET', '/finanzas', ({ url }) => {
+  const mes = url.searchParams.get('mes') || null;
+  if (mes && !/^\d{4}-\d{2}$/.test(mes)) throw new HttpError(400, 'Mes no válido.');
+  const p = { mes };
+  const ventas = fq.ventas.all(p);
+  const compras = cq.compras.all(p);
+  const caja = cq.lista.all({ mes, tipo: null });
+
+  const nombre = x => (x.codigo ? x.codigo + ' · ' : '') + x.nombre;
+  const movimientos = [
+    ...ventas.map(v => ({
+      clase: 'venta', id: v.id, fecha: v.fecha, monto: v.monto, entra: true, categoria: 'Ventas de lociones',
+      titulo: `Venta: ${nombre(v)} ${v.tamano_ml} ml`,
+      detalle: [v.cliente, v.estado === 'por_preparar' ? 'por preparar' : null].filter(Boolean).join(' · '),
+    })),
+    ...compras.map(c => ({
+      clase: 'compra', id: c.id, fecha: c.fecha, monto: c.monto, entra: false, categoria: NOMBRE_TIPO[c.tipo_insumo] || 'Insumos',
+      titulo: `Compra: ${nombre(c)}`,
+      detalle: [`${Math.round(c.cantidad * 1000) / 1000} ${c.unidad}`, c.proveedor].filter(Boolean).join(' · '),
+    })),
+    ...caja.map(r => ({
+      clase: r.tipo, id: r.id, fecha: r.fecha, monto: r.monto, entra: r.tipo === 'ingreso', categoria: r.categoria,
+      titulo: r.categoria, detalle: [r.descripcion, r.proveedor].filter(Boolean).join(' · '),
+    })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.entra - a.entra) || b.id - a.id);
+
+  // Totales por categoría.
+  const agrupar = lista => {
+    const m = new Map();
+    for (const x of lista) {
+      const g = m.get(x.categoria) || m.set(x.categoria, { categoria: x.categoria, n: 0, total: 0 }).get(x.categoria);
+      g.n += 1;
+      g.total += x.monto;
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total);
+  };
+  const entradas = agrupar(movimientos.filter(x => x.entra));
+  const salidas = agrupar(movimientos.filter(x => !x.entra));
+  const suma = l => l.reduce((s, x) => s + x.total, 0);
+  const entro = suma(entradas);
+  const salio = suma(salidas);
+
+  // Mes a mes y saldo acumulado.
+  const meses = new Map();
+  const fila = m => meses.get(m) || meses.set(m, { mes: m, entro: 0, salio: 0 }).get(m);
+  for (const r of fq.ventasMes.all()) fila(r.mes).entro += r.total;
+  for (const r of rq.cajaPorMes.all()) {
+    fila(r.mes).entro += r.ingresos;
+    fila(r.mes).salio += r.gastos;
+  }
+  for (const r of rq.comprasPorMes.all()) fila(r.mes).salio += r.total;
+  fila(hoy().slice(0, 7));
+  let acumulado = 0;
+  const porMes = [...meses.values()].sort((a, b) => a.mes.localeCompare(b.mes)).map(m => {
+    acumulado += m.entro - m.salio;
+    return { ...m, saldo: m.entro - m.salio, acumulado };
+  }).reverse();
+
+  return {
+    mes,
+    entro, salio, saldo: entro - salio,
+    // Lo que hay en caja al final del período (todo lo anterior incluido).
+    acumulado: mes ? (porMes.find(m => m.mes === mes)?.acumulado ?? 0) : entro - salio,
+    entradas, salidas, movimientos,
+    porPreparar: ventas.filter(v => v.estado === 'por_preparar').length,
+    sinCosto: fq.comprasSinCosto.all(p),
+    porMes,
+  };
+});
+
+// Ponerle valor a una compra que se registró sin costo (o corregirlo).
+// Ajusta el costo promedio del insumo con la parte de esa compra que sigue en bodega.
+ruta('PATCH', '/movimientos/(\\d+)', ({ params, body }) => {
+  const m = fq.movimiento.get(Number(params[0]));
+  if (!m) throw new HttpError(404, 'Compra no encontrada.');
+  const costo = numero(String(body.costo ?? '').replace(/[^\d]/g, '') || 0, 'costo', { min: 0 });
+  transaccion(() => {
+    const i = q.insumo.get(m.insumo_id);
+    const stock = Math.max(i.cantidad, 0);
+    const diferencia = costo - (m.costo || 0);
+    if (stock > 0 && m.delta > 0) {
+      const enBodega = Math.min(m.delta, stock) / m.delta;
+      const unitario = Math.max(0, i.costo_unitario + (diferencia * enBodega) / stock);
+      q.ponerCosto.run(Math.round(unitario * 10000) / 10000, i.id);
+    }
+    fq.ponerCostoMov.run(costo || null, m.id);
+  });
   return { ok: true };
 });
 

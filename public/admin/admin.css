@@ -187,8 +187,8 @@ textarea { min-height: 70px; resize: vertical; }
 .acceso img { width: 64px; margin-bottom: 8px; }
 .acceso form { text-align: left; }
 
-/* Inventario: botón de compra en cada fila */
-.fila .der .mini {
+/* Botón pequeño (+ Compra, Preparar, Entregada) */
+.mini {
   margin-top: 6px; padding: 5px 10px; font-size: .8rem; border-radius: 999px;
   border: 1px solid rgba(201, 162, 74, .55); background: transparent; color: var(--oro-claro); cursor: pointer;
 }
@@ -264,3 +264,110 @@ textarea { min-height: 70px; resize: vertical; }
 @media (min-width: 760px) {
   .flotante { right: calc(50% - 340px); }
 }
+
+/* ---------- Panel más simple ---------- */
+.marca { color: var(--suave); font-weight: 400; font-size: .85em; }
+.rojo { color: var(--rojo); }
+.mini { display: inline-block; text-decoration: none; }
+.fila .der.col, .mov .der.col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.fila .der.col .mini, .fila .der.col .pago, .mov .der.col .mini, .mov .der.col .pago { margin-top: 2px; }
+.fila .principal .sec { font-weight: 400; }
+
+/* Comprar ya */
+.caja-compra { background: var(--panel); border: 1px solid rgba(224, 100, 92, .55); border-radius: var(--radio); overflow: hidden; }
+.caja-compra.ok { border-color: rgba(92, 191, 122, .45); }
+.caja-compra .cab {
+  display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;
+  font-weight: 700; border-bottom: 1px solid var(--borde);
+}
+.caja-compra .mov.total { font-weight: 700; background: var(--panel2); }
+.pad { padding: 4px 14px 12px; margin: 0; }
+details.sub { border-top: 1px solid var(--borde); }
+details.sub summary { padding: 11px 14px; cursor: pointer; color: var(--oro-claro); font-weight: 600; list-style: none; }
+details.sub summary::-webkit-details-marker { display: none; }
+details.sub summary::after { content: ' ▾'; color: var(--suave); }
+.ver-mas { display: block; padding: 11px 14px; border-top: 1px solid var(--borde); text-decoration: none; font-size: .9rem; }
+
+/* Filtros en fila con desplazamiento */
+.chips-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 10px; scrollbar-width: none; }
+.chips-scroll::-webkit-scrollbar { display: none; }
+.chips-scroll button {
+  flex: none; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--borde);
+  background: var(--panel); color: var(--suave); cursor: pointer; font-size: .86rem; white-space: nowrap;
+}
+.chips-scroll button.activo { border-color: var(--oro); color: var(--oro-claro); background: var(--panel2); }
+.chips-scroll button .sec { font-size: .78rem; opacity: .85; }
+.sub-titulo { font-size: .8rem; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; margin: 14px 2px 6px; }
+
+/* Hoja única de compras y gastos */
+.secciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.secciones button {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 11px 4px;
+  border-radius: 12px; border: 1px solid var(--borde); background: var(--panel2); cursor: pointer; font-weight: 600; font-size: .86rem;
+}
+.secciones button .ico { font-size: 1.35rem; line-height: 1; }
+.secciones button.activo { border-color: var(--oro); background: rgba(201, 162, 74, .15); color: var(--oro-claro); }
+.chips.chips-2 { grid-template-columns: 1fr 1fr; }
+.chips.chips-2 button { font-size: .86rem; font-weight: 600; padding: 11px 4px; }
+.con-unidad { display: flex; gap: 6px; }
+.con-unidad input { flex: 1; min-width: 0; }
+.unidad {
+  flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--oro); background: rgba(201, 162, 74, .12);
+  color: var(--oro-claro); font-weight: 700; cursor: pointer;
+}
+
+/* KPIs de 3 columnas */
+.kpis.tres { grid-template-columns: repeat(3, 1fr); }
+.kpis.tres .kpi { padding: 10px; }
+.kpis.tres .v { font-size: 1.05rem; }
+.kpi.destacado-suave { border-color: rgba(201, 162, 74, .55); }
+.v.pos { color: var(--verde); }
+.pestanas.dos { grid-template-columns: 1fr 1fr; }
+
+/* Listas compactas (perfumes, categorías) */
+.tarjeta.compacta { padding: 4px 14px; gap: 0; }
+.perfume { padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.perfume:last-child { border-bottom: 0; }
+.perfume .linea { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.perfume .der { text-align: right; white-space: nowrap; }
+.perfume .sec, .mov .sec { color: var(--suave); font-size: .84rem; }
+.rank {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--panel2); border: 1px solid var(--borde); font-size: .72rem; font-weight: 700; margin-right: 4px;
+}
+.tarjeta.compacta > .btn { width: 100%; margin: 8px 0; }
+
+/* Ver más (plegable) */
+details.mas-info { margin-top: 18px; }
+details.mas-info > summary {
+  padding: 12px 14px; border: 1px dashed var(--borde); border-radius: var(--radio); cursor: pointer;
+  color: var(--suave); text-align: center; list-style: none; font-size: .9rem;
+}
+details.mas-info > summary::-webkit-details-marker { display: none; }
+details.mas-info[open] > summary { color: var(--oro-claro); margin-bottom: 4px; }
+
+/* Avisos de Finanzas */
+.avisos { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.fila.delgada { padding: 10px 14px; font-size: .92rem; }
+.proximo.alerta-borde { border-color: rgba(224, 100, 92, .5); }
+.proximo.alerta-borde summary { color: var(--texto); }
+.mov.toca {
+  width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--borde);
+  color: inherit; text-decoration: none; cursor: pointer;
+}
+.mov.toca:last-child { border-bottom: 0; }
+.mov.toca:active { background: var(--panel2); }
+.flecha { color: var(--suave); margin-left: 8px; }
+
+/* Empaque: interruptor */
+.interruptor {
+  flex: none; width: 42px; height: 24px; border-radius: 999px; border: 1px solid var(--borde);
+  background: var(--panel2); position: relative; cursor: pointer; padding: 0;
+}
+.interruptor::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--suave); transition: left .15s;
+}
+.interruptor.si { background: rgba(92, 191, 122, .3); border-color: rgba(92, 191, 122, .6); }
+.interruptor.si::after { left: 20px; background: var(--verde); }
+.tarjeta.empaque.inactivo { opacity: .55; }

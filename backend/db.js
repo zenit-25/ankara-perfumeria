@@ -126,6 +126,12 @@ if (!db.prepare('PRAGMA table_info(ventas)').all().some(c => c.name === 'pagada_
 // Merma por loción: alcohol para limpiar los implementos (ml) y % que se evapora o se pierde.
 agregarColumna('recetas', 'merma_alcohol', 'REAL NOT NULL DEFAULT 0');
 agregarColumna('recetas', 'merma_pct', 'REAL NOT NULL DEFAULT 0');
+// Marca de la esencia (Lacoste, Dior…), para que nombres como "Y" o "L.12.12 Blanc" se entiendan.
+agregarColumna('insumos', 'casa', 'TEXT');
+// Para cuándo hay que entregar la loción (opcional).
+agregarColumna('ventas', 'entrega', 'TEXT');
+// Empaques que se pueden apagar (p. ej. bolsa de tela si se compran bolsas ya hechas).
+agregarColumna('empaques', 'activo', 'INTEGER NOT NULL DEFAULT 1');
 
 // Datos iniciales (solo se crean si no existen).
 const insertarBasico = db.prepare(
@@ -169,6 +175,30 @@ if (db.prepare('SELECT COUNT(*) AS n FROM empaques').get().n === 0) {
     ['Tinta (costo aproximado por loción)', 0, 1, '30,50,100'],
   ].forEach((x, i) => e.run(...x, i));
 }
+// Opciones de bolsas y tarjetas compradas ya hechas (apagadas hasta que se usen).
+for (const nombre of ['Bolsa ya hecha (precio por bolsa)', 'Tarjeta ya impresa (precio por tarjeta)']) {
+  if (!db.prepare('SELECT 1 FROM empaques WHERE nombre = ?').get(nombre)) {
+    db.prepare(`INSERT INTO empaques (nombre, costo, rinde, tamanos, orden, activo)
+                VALUES (?, 0, 1, '30,50,100', (SELECT COALESCE(MAX(orden), 0) + 1 FROM empaques), 0)`).run(nombre);
+  }
+}
+
+// Respaldo automático: una copia diaria en DATA_DIR/respaldos (se guardan las últimas 14).
+const RESPALDOS = path.join(DATA_DIR, 'respaldos');
+function respaldoDiario() {
+  try {
+    fs.mkdirSync(RESPALDOS, { recursive: true });
+    const dia = new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const destino = path.join(RESPALDOS, `ankara-${dia}.db`);
+    if (!fs.existsSync(destino)) db.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
+    const viejos = fs.readdirSync(RESPALDOS).filter(f => /^ankara-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().slice(0, -14);
+    for (const f of viejos) fs.rmSync(path.join(RESPALDOS, f), { force: true });
+  } catch (e) {
+    console.error('No se pudo hacer el respaldo diario:', e.message);
+  }
+}
+respaldoDiario();
+setInterval(respaldoDiario, 3600 * 1000).unref();
 
 /** Ejecuta fn dentro de una transacción; si falla, no se guarda nada. */
 function transaccion(fn) {

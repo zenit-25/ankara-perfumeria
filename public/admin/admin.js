@@ -1156,7 +1156,13 @@
     pintar('<p class="cargando">Calculando…</p>', 'Resumen');
     let d;
     try {
-      d = await api('GET', `/resumen${mes ? '?mes=' + mes : ''}`);
+      // Lo de caja (Entró / Salió / Saldo) sale de Finanzas para que los números coincidan.
+      let caja;
+      [d, caja] = await Promise.all([
+        api('GET', `/resumen${mes ? '?mes=' + mes : ''}`),
+        api('GET', `/finanzas${mes ? '?mes=' + mes : ''}`),
+      ]);
+      d.caja = caja;
     } catch (e) {
       return fallo(e);
     }
@@ -1194,6 +1200,15 @@
         <div class="kpi"><div class="t">Margen</div><div class="v">${margen === null ? '—' : margen + '%'}</div></div>
       </div>
       ${v.sin_costo ? `<p class="ayuda">⚠️ ${v.sin_costo} ${v.sin_costo === 1 ? 'loción sin costo registrado' : 'lociones sin costo registrado'}: la ganancia real es algo menor.</p>` : ''}
+
+      <a class="dinero" href="#finanzas${mes ? '/' + mes : ''}">
+        <div class="sub-titulo"><span>💰 Dinero</span><span class="ir">Ver en Finanzas ›</span></div>
+        <div class="kpis tres">
+          <div class="kpi"><div class="t">Entró</div><div class="v pos">${pesos(d.caja.entro)}</div></div>
+          <div class="kpi"><div class="t">Salió</div><div class="v neg">${pesos(d.caja.salio)}</div></div>
+          <div class="kpi destacado-suave"><div class="t">${mes ? 'Quedó' : 'Saldo'}</div><div class="v ${d.caja.saldo < 0 ? 'neg' : ''}">${pesos(d.caja.saldo)}</div></div>
+        </div>
+      </a>
 
       <div style="margin-top:14px">${bloqueComprar(d.comprar, false)}</div>
 

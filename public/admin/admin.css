@@ -371,3 +371,8 @@ details.mas-info[open] > summary { color: var(--oro-claro); margin-bottom: 4px; 
 .interruptor.si { background: rgba(92, 191, 122, .3); border-color: rgba(92, 191, 122, .6); }
 .interruptor.si::after { left: 20px; background: var(--verde); }
 .tarjeta.empaque.inactivo { opacity: .55; }
+
+/* Resumen: recuadros de dinero que llevan a Finanzas */
+.dinero { display: block; text-decoration: none; color: inherit; margin-top: 4px; }
+.dinero .sub-titulo { display: flex; justify-content: space-between; align-items: center; }
+.dinero .ir { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--oro-claro); }

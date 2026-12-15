@@ -185,6 +185,14 @@ for (const nombre of ['Bolsa ya hecha (precio por bolsa)', 'Tarjeta ya impresa (
 
 // Respaldo automático: una copia diaria en DATA_DIR/respaldos (se guardan las últimas 14).
 const RESPALDOS = path.join(DATA_DIR, 'respaldos');
+// Si la copia falla se avisa (lo conecta api.js con los recordatorios por WhatsApp).
+let avisarFallo = null;
+let falloPendiente = null;
+function alFallarRespaldo(fn) {
+  avisarFallo = fn;
+  if (falloPendiente) fn(falloPendiente);
+  falloPendiente = null;
+}
 function respaldoDiario() {
   try {
     fs.mkdirSync(RESPALDOS, { recursive: true });
@@ -195,6 +203,8 @@ function respaldoDiario() {
     for (const f of viejos) fs.rmSync(path.join(RESPALDOS, f), { force: true });
   } catch (e) {
     console.error('No se pudo hacer el respaldo diario:', e.message);
+    if (avisarFallo) avisarFallo(e.message);
+    else falloPendiente = e.message;
   }
 }
 respaldoDiario();
@@ -213,4 +223,4 @@ function transaccion(fn) {
   }
 }
 
-module.exports = { db, transaccion, DB_FILE, DATA_DIR };
+module.exports = { db, transaccion, DB_FILE, DATA_DIR, alFallarRespaldo };

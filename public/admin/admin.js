@@ -287,9 +287,9 @@
     const [sec, id] = location.hash.slice(1).split('/');
     const vistas = {
       ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario,
-      resumen: () => vistaResumen(id), finanzas: () => vistaFinanzas(id), recetas: vistaRecetas, empaque: vistaEmpaque, mas: vistaMas,
+      resumen: () => vistaResumen(id), finanzas: () => vistaFinanzas(id), recetas: vistaRecetas, empaque: vistaEmpaque, avisos: vistaAvisos, mas: vistaMas,
     };
-    marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec === 'recetas' || sec === 'empaque' ? 'mas' : sec);
+    marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec === 'recetas' || sec === 'empaque' || sec === 'avisos' ? 'mas' : sec);
     (vistas[sec] || vistaVentas)();
   }
   // Vuelve a pintar la vista actual sin cerrar nada más (después de guardar algo).
@@ -1617,6 +1617,102 @@
     };
   }
 
+  // ---------- Recordatorios por WhatsApp ----------
+  const AVISOS = {
+    inventario: ['🛒 Inventario', 'Cuando una esencia o insumo ya no alcanza (Comprar ya)'],
+    diario: ['📋 Pendientes', 'Entregas de mañana, atrasadas, por preparar y por cobrar'],
+    seguridad: ['🔐 Seguridad', 'Intentos fallidos de contraseña o cambio de contraseña'],
+    quietas: ['🧴 Esencias quietas', 'El día 1 de cada mes: esencias sin ventas en 60 días'],
+    respaldo: ['💾 Copia de seguridad', 'Solo si la copia diaria falla'],
+  };
+
+  async function vistaAvisos() {
+    pintar('<p class="cargando">Cargando…</p>', 'Recordatorios');
+    let d;
+    try {
+      d = await api('GET', '/avisos');
+    } catch (e) {
+      return fallo(e);
+    }
+    const pintarTodo = () => {
+      const c = d.config;
+      const nums = [0, 1].map(i => c.numeros[i] || { nombre: '', telefono: '', tieneClave: false });
+      const horas = Array.from({ length: 16 }, (_, i) => i + 5);
+      const hora12 = h => `${h % 12 || 12}:00 ${h < 12 ? 'a. m.' : 'p. m.'}`;
+      $vista.innerHTML = `
+        <details class="mas-info" style="margin-top:0" ${c.numeros.length ? '' : 'open'}>
+          <summary>¿Cómo activarlo? (una vez por cada número)</summary>
+          <ol class="ayuda pasos">
+            <li>Entra a <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> y guarda en tus contactos el número que aparece ahí.</li>
+            <li>Desde ese WhatsApp envíale el mensaje de autorización que indica la página.</li>
+            <li>Te responde con tu <strong>apikey</strong>. Escríbela abajo junto al número y toca Guardar.</li>
+            <li>Toca <strong>Enviar prueba</strong> para confirmar que llega.</li>
+          </ol>
+        </details>
+        <form id="fav">
+          ${nums.map((n, i) => `
+            <div class="tarjeta" style="margin-top:12px">
+              <div class="sub-titulo" style="margin-top:0">Número ${i + 1}${i ? ' (opcional)' : ''}</div>
+              <div class="grid2">
+                <div><label for="nom${i}">Nombre</label><input id="nom${i}" maxlength="40" value="${esc(n.nombre)}" placeholder="Ej. Ana"></div>
+                <div><label for="tel${i}">WhatsApp</label><input id="tel${i}" inputmode="tel" value="${esc(n.telefono)}" placeholder="300 123 4567"></div>
+              </div>
+              <label for="key${i}">Apikey de CallMeBot</label>
+              <input id="key${i}" type="password" autocomplete="off" placeholder="${n.tieneClave ? '•••••• guardada (escribe otra para cambiarla)' : 'La que te envió CallMeBot'}">
+            </div>`).join('')}
+          <h2>¿Qué avisar?</h2>
+          <div class="lista tarjeta compacta">${Object.entries(AVISOS).map(([t, [nombre, desc]]) => `
+            <label class="aviso-op"><div><div>${nombre}</div><div class="sec">${desc}</div></div>
+              <input type="checkbox" data-t="${t}" ${c.activos.includes(t) ? 'checked' : ''}></label>`).join('')}</div>
+          <label for="hora">Hora de los avisos diarios (pendientes y esencias quietas)</label>
+          <select id="hora">${horas.map(h => `<option value="${h}" ${h === c.hora ? 'selected' : ''}>${hora12(h)}</option>`).join('')}</select>
+          <p class="ayuda">Los pendientes solo llegan si hay algo. Inventario y seguridad llegan en el momento.</p>
+          <div class="acciones fila2">
+            <button type="button" class="btn" id="prueba" ${c.numeros.some(n => n.tieneClave) ? '' : 'disabled'}>Enviar prueba</button>
+            <button class="btn oro">Guardar</button>
+          </div>
+        </form>
+        <h2>Últimos avisos</h2>
+        <div class="lista tarjeta compacta">${d.ultimos.length ? d.ultimos.map(a => `
+          <div class="perfume"><div class="linea"><div style="white-space:pre-line;min-width:0">${esc(a.texto)}
+            ${a.error ? `<div class="sec rojo">${esc(a.error)}</div>` : ''}</div>
+            <div class="der"><span class="etiqueta ${a.ok ? 'verde' : 'rojo'}">${a.ok ? 'Enviado' : 'Falló'}</span>
+              <div class="sec">${fechaCorta(new Date(Date.parse(a.fecha.replace(' ', 'T') + 'Z') - 5 * 3600e3).toISOString())}</div></div></div></div>`).join('')
+          : '<p class="vacio">Aún no se ha enviado ningún aviso.</p>'}</div>`;
+      const f = document.getElementById('fav');
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const datos = {
+          numeros: [0, 1].map(i => ({ nombre: f[`nom${i}`].value, telefono: f[`tel${i}`].value, apikey: f[`key${i}`].value })),
+          activos: [...f.querySelectorAll('[data-t]')].filter(x => x.checked).map(x => x.dataset.t),
+          hora: Number(f.hora.value),
+        };
+        try {
+          d = await api('PUT', '/avisos', datos);
+          aviso('Recordatorios guardados');
+          pintarTodo();
+        } catch (e2) {
+          fallo(e2);
+        }
+      });
+      document.getElementById('prueba').addEventListener('click', async e => {
+        e.target.disabled = true;
+        e.target.textContent = 'Enviando…';
+        try {
+          const r = await api('POST', '/avisos/prueba');
+          d.ultimos = r.ultimos;
+          aviso(r.ok ? 'Mensaje enviado. Revisa WhatsApp.' : 'No se pudo enviar: ' + r.errores.join(' · '), !r.ok);
+          pintarTodo();
+        } catch (e2) {
+          fallo(e2);
+          e.target.disabled = false;
+          e.target.textContent = 'Enviar prueba';
+        }
+      });
+    };
+    pintarTodo();
+  }
+
   // ---------- Más ----------
   function vistaMas() {
     pintar(`
@@ -1626,6 +1722,9 @@
           <div class="der">›</div></a>
         <a class="fila" href="#empaque">
           <div><div class="principal">🎁 Empaque por loción</div><div class="sec">Bolsa, logos, etiqueta, tarjeta…</div></div>
+          <div class="der">›</div></a>
+        <a class="fila" href="#avisos">
+          <div><div class="principal">🔔 Recordatorios por WhatsApp</div><div class="sec">Inventario, pendientes, seguridad…</div></div>
           <div class="der">›</div></a>
       </div>
 

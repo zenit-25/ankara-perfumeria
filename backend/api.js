@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { db, transaccion } = require('./db');
 const auth = require('./auth');
+const avisos = require('./avisos');
 
 class HttpError extends Error {
   constructor(status, mensaje, extra) {
@@ -248,7 +249,14 @@ function resumenVentas() {
 // ---------- Rutas ----------
 const rutas = [];
 const ruta = (metodo, patron, handler, { publica = false } = {}) =>
-  rutas.push({ metodo, patron: new RegExp(`^${patron}$`), handler, publica });
+  rutas.push({
+    metodo, patron: new RegExp(`^${patron}$`), publica,
+    handler: metodo === 'GET' || publica ? handler : async ctx => {
+      const r = await handler(ctx);
+      setImmediate(revisarInventario);
+      return r;
+    },
+  });
 
 // Acceso
 ruta('GET', '/estado', ({ req }) => ({
@@ -280,6 +288,7 @@ ruta('POST', '/login', ({ body, ip, res, segura }) => {
   }
   if (typeof body.password !== 'string' || !auth.verificarPassword(body.password)) {
     auth.fallo(ip);
+    avisos.loginFallido(ip, !!auth.intentoPermitido(ip));
     throw new HttpError(401, 'Contraseña incorrecta.');
   }
   auth.exito(ip);
@@ -300,6 +309,7 @@ ruta('POST', '/cambiar-password', ({ body, res, segura }) => {
   const error = auth.validarNueva(body.nueva);
   if (error) throw new HttpError(400, error);
   auth.guardarPassword(body.nueva);
+  avisos.passwordCambiada();
   res.setHeader('Set-Cookie', auth.cookieSesion(auth.crearSesion(), segura));
   return { ok: true };
 });
@@ -1098,6 +1108,105 @@ ruta('PATCH', '/caja/(\\d+)', ({ params, body }) => {
   return { registro: cq.uno.get(r.id) };
 });
 
+// ---------- Recordatorios por WhatsApp ----------
+const nombreVenta = v => `${v.codigo ? v.codigo + ' ' : ''}${v.nombre} ${v.tamano_ml} ml${v.cliente ? ` (${v.cliente})` : ''}`;
+const lista = (titulo, filas) => (filas.length ? `${titulo}\n${filas.map(f => '• ' + f).join('\n')}` : '');
+
+/** Avisa una sola vez cuando algo pasa a "Comprar ya"; si se repone, puede volver a avisar. */
+function revisarInventario() {
+  try {
+    if (!avisos.activo('inventario')) return;
+    const ya = proximoCompra().items.filter(i => i.nivel === 'ya');
+    const getAnt = db.prepare(`SELECT valor FROM config WHERE clave = 'avisos_ya'`).get();
+    const antes = new Set(JSON.parse(getAnt?.valor || '[]'));
+    const nuevos = ya.filter(i => !antes.has(i.id));
+    db.prepare(`INSERT INTO config (clave, valor) VALUES ('avisos_ya', ?)
+                ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`).run(JSON.stringify(ya.map(i => i.id)));
+    if (!nuevos.length) return;
+    const fila = i => `${i.codigo ? i.codigo + ' · ' : ''}${i.nombre}: ${i.falta > 0 && i.pendiente_g > 0
+      ? `faltan ${(Math.round(i.falta * 10) / 10).toLocaleString('es-CO')} ${i.unidad} para los pedidos`
+      : 'agotado'}${i.sugerido ? ` (comprar unos ${i.sugerido} ${i.unidad})` : ''}`;
+    avisos.enviar('inventario', lista('🛒 ANKARA · Comprar ya:', nuevos.map(fila)));
+  } catch (e) {
+    console.error('Error revisando el inventario para avisos:', e);
+  }
+}
+
+const aq = {
+  manana: db.prepare(`SELECT v.*, i.nombre, i.codigo FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+    WHERE v.estado IN ('por_preparar','preparada') AND v.entrega = date(:dia, '+1 day') ORDER BY v.id`),
+  atrasadas: db.prepare(`SELECT v.*, i.nombre, i.codigo FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+    WHERE v.estado IN ('por_preparar','preparada') AND v.entrega <= :dia ORDER BY v.entrega, v.id`),
+  sinFecha: db.prepare(`SELECT v.*, i.nombre, i.codigo FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+    WHERE v.estado = 'por_preparar' AND v.entrega IS NULL AND v.fecha <= date(:dia, '-3 days') ORDER BY v.fecha, v.id`),
+  porCobrar: db.prepare(`SELECT v.*, i.nombre, i.codigo FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+    WHERE v.estado IN ('preparada','entregada') AND v.pagada_en IS NULL
+      AND date(COALESCE(v.entregada_en, v.preparada_en), '-5 hours') <= date(:dia, '-2 days') ORDER BY v.fecha, v.id`),
+  quietas: db.prepare(`SELECT i.nombre, i.codigo, i.cantidad, i.costo_unitario FROM insumos i
+    WHERE i.tipo = 'esencia' AND i.activo = 1 AND i.cantidad > 0 AND i.creado <= datetime('now', '-60 days')
+      AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.esencia_id = i.id AND v.fecha >= date(:dia, '-60 days'))
+    ORDER BY i.cantidad * i.costo_unitario DESC, i.cantidad DESC`),
+};
+const diasDesde = (f, dia) => Math.round((Date.parse(dia) - Date.parse(String(f).slice(0, 10))) / 86400000);
+const fmtPesos = n => '$' + Math.round(n).toLocaleString('es-CO');
+
+/** Lo que se envía a la hora del aviso diario: solo si hay algo pendiente. */
+async function avisosDelDia(dia) {
+  if (avisos.activo('diario')) {
+    const partes = [
+      lista('📅 Para entregar mañana:', aq.manana.all({ dia }).map(nombreVenta)),
+      lista('⏰ Para hoy o atrasadas:', aq.atrasadas.all({ dia }).map(v => `${nombreVenta(v)}${v.entrega < dia ? ` · atrasada ${diasDesde(v.entrega, dia)} d` : ' · hoy'}`)),
+      lista('📋 Por preparar sin fecha:', aq.sinFecha.all({ dia }).map(v => `${nombreVenta(v)} · hace ${diasDesde(v.fecha, dia)} días`)),
+      lista('💳 Por cobrar:', aq.porCobrar.all({ dia }).map(v => `${nombreVenta(v)} · ${fmtPesos(v.precio)} · hace ${diasDesde(new Date(Date.parse(v.entregada_en || v.preparada_en) - 5 * 3600e3).toISOString(), dia)} días`)),
+    ].filter(Boolean);
+    if (partes.length) await avisos.enviar('diario', `ANKARA · Pendientes\n\n${partes.join('\n\n')}`, dia);
+  }
+  if (dia.endsWith('-01') && avisos.activo('quietas')) {
+    const q2 = aq.quietas.all({ dia });
+    if (q2.length) {
+      await avisos.enviar('quietas', lista('🧴 ANKARA · Esencias sin ventas en 60 días:',
+        q2.slice(0, 15).map(e => `${e.codigo ? e.codigo + ' · ' : ''}${e.nombre}: ${Math.round(e.cantidad)} g${e.costo_unitario > 0 ? ` (~${fmtPesos(e.cantidad * e.costo_unitario)})` : ''}`)), dia);
+    }
+  }
+}
+avisos.iniciar(avisosDelDia);
+// La copia diaria avisa solo si falla.
+require('./db').alFallarRespaldo(msg => {
+  // Se reintenta cada hora; el aviso sale una sola vez por día.
+  avisos.enviarUnaVez('respaldo', hoy(), `💾 ANKARA: no se pudo hacer la copia de seguridad de hoy (${msg}). Descarga una copia desde el panel.`);
+});
+
+const sinClaves = c => ({
+  ...c,
+  numeros: c.numeros.map(n => ({ nombre: n.nombre || '', telefono: n.telefono, tieneClave: !!n.apikey })),
+});
+ruta('GET', '/avisos', () => ({ config: sinClaves(avisos.leer()), tipos: avisos.TIPOS, ultimos: avisos.ultimos() }));
+
+ruta('PUT', '/avisos', ({ body }) => {
+  const actual = avisos.leer();
+  if (!Array.isArray(body.numeros) || body.numeros.length > 2) throw new HttpError(400, 'Máximo 2 números.');
+  const numeros = body.numeros.map((n, i) => {
+    const telefono = avisos.normalizarTelefono(n.telefono);
+    if (!telefono) return null;
+    if (telefono.length < 11 || telefono.length > 16) throw new HttpError(400, `El número ${i + 1} no parece válido.`);
+    const previo = actual.numeros.find(x => x.telefono === telefono);
+    const apikey = String(n.apikey || '').trim() || previo?.apikey || '';
+    if (apikey && !/^[A-Za-z0-9_-]{3,40}$/.test(apikey)) throw new HttpError(400, `La clave del número ${i + 1} no es válida.`);
+    return { nombre: texto(n.nombre, 'nombre', { max: 40 }) || '', telefono, apikey };
+  }).filter(Boolean);
+  const activos = (Array.isArray(body.activos) ? body.activos : []).filter(t => avisos.TIPOS.includes(t));
+  const hora = Number(body.hora);
+  if (!Number.isInteger(hora) || hora < 5 || hora > 20) throw new HttpError(400, 'Hora no válida.');
+  avisos.guardar({ numeros, activos, hora });
+  avisos.programar();
+  return { config: sinClaves(avisos.leer()), tipos: avisos.TIPOS, ultimos: avisos.ultimos() };
+});
+
+ruta('POST', '/avisos/prueba', async () => {
+  const errores = await avisos.enviar('prueba', '✅ ANKARA: los recordatorios por WhatsApp funcionan.');
+  return { ok: !errores.length, errores, ultimos: avisos.ultimos() };
+});
+
 // Copia de seguridad: descarga la base de datos completa.
 ruta('GET', '/respaldo', ({ res }) => {
   const tmp = path.join(os.tmpdir(), `ankara-respaldo-${Date.now()}.db`);
@@ -1114,4 +1223,4 @@ ruta('GET', '/respaldo', ({ res }) => {
   return undefined; // respuesta ya enviada
 });
 
-module.exports = { rutas, HttpError };
+module.exports = { rutas, HttpError, avisosDelDia };

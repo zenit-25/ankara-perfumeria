@@ -376,3 +376,9 @@ details.mas-info[open] > summary { color: var(--oro-claro); margin-bottom: 4px; 
 .dinero { display: block; text-decoration: none; color: inherit; margin-top: 4px; }
 .dinero .sub-titulo { display: flex; justify-content: space-between; align-items: center; }
 .dinero .ir { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--oro-claro); }
+
+/* Recordatorios */
+.aviso-op { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 11px 0; border-bottom: 1px solid var(--borde); color: var(--texto); font-size: .95rem; cursor: pointer; }
+.aviso-op:last-child { border-bottom: 0; }
+.aviso-op input { width: 22px; height: 22px; flex: none; accent-color: var(--oro); }
+.pasos { padding-left: 20px; line-height: 1.6; }

@@ -40,6 +40,11 @@ const TYPES = {
   '.pdf': 'application/pdf',
 };
 
+// Dominio oficial. Los demás nombres que lleguen a este servidor se redirigen a él.
+const DOMINIO = (process.env.DOMINIO || 'ankaraperfumes.shop').toLowerCase();
+const HOSTS_PROPIOS = [DOMINIO, 'localhost', '127.0.0.1',
+  ...(process.env.HOSTS_EXTRA || 'sftp-n1.voriamtechnologies.com').split(',').map(h => h.trim().toLowerCase()).filter(Boolean)];
+
 function hostDe(req) {
   return String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
 }
@@ -171,6 +176,13 @@ const server = http.createServer(async (req, res) => {
     url = new URL(req.url, 'http://x');
   } catch {
     res.writeHead(400).end('Bad request');
+    return;
+  }
+  // Si otro dominio apunta a este servidor, se manda a la dirección oficial para que Google
+  // no guarde la página con un nombre ajeno. (version.txt queda libre para el despliegue.)
+  const host = hostDe(req);
+  if (DOMINIO && host && !HOSTS_PROPIOS.includes(host) && url.pathname !== '/version.txt') {
+    res.writeHead(301, { Location: `https://${DOMINIO}${url.pathname}${url.search}` }).end();
     return;
   }
   if (url.pathname === API || url.pathname.startsWith(API + '/')) {

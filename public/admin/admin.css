@@ -382,3 +382,4 @@ details.mas-info[open] > summary { color: var(--oro-claro); margin-bottom: 4px; 
 .aviso-op:last-child { border-bottom: 0; }
 .aviso-op input { width: 22px; height: 22px; flex: none; accent-color: var(--oro); }
 .pasos { padding-left: 20px; line-height: 1.6; }
+.estado-push { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radio); border: 1px solid rgba(92, 191, 122, .5); background: rgba(92, 191, 122, .08); color: var(--verde); font-weight: 600; }

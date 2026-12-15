@@ -1617,7 +1617,7 @@
     };
   }
 
-  // ---------- Recordatorios por WhatsApp ----------
+  // ---------- Recordatorios (notificaciones de este panel) ----------
   const AVISOS = {
     inventario: ['🛒 Inventario', 'Cuando una esencia o insumo ya no alcanza (Comprar ya)'],
     diario: ['📋 Pendientes', 'Entregas de mañana, atrasadas, por preparar y por cobrar'],
@@ -1625,70 +1625,135 @@
     quietas: ['🧴 Esencias quietas', 'El día 1 de cada mes: esencias sin ventas en 60 días'],
     respaldo: ['💾 Copia de seguridad', 'Solo si la copia diaria falla'],
   };
+  const soportaPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const instalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const claveBytes = b64 => {
+    const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64.length % 4)) % 4));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  };
+  async function suscripcionActual() {
+    if (!soportaPush()) return null;
+    const reg = await navigator.serviceWorker.getRegistration('/admin/');
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
 
   async function vistaAvisos() {
     pintar('<p class="cargando">Cargando…</p>', 'Recordatorios');
     let d;
+    let sub = null;
     try {
-      d = await api('GET', '/avisos');
+      [d, sub] = await Promise.all([api('GET', '/avisos'), suscripcionActual().catch(() => null)]);
     } catch (e) {
       return fallo(e);
     }
     const pintarTodo = () => {
       const c = d.config;
-      const nums = [0, 1].map(i => c.numeros[i] || { nombre: '', telefono: '', tieneClave: false });
       const horas = Array.from({ length: 16 }, (_, i) => i + 5);
       const hora12 = h => `${h % 12 || 12}:00 ${h < 12 ? 'a. m.' : 'p. m.'}`;
+      let estado;
+      if (!soportaPush() && esIOS() && !instalada()) {
+        estado = `<div class="alerta info">En iPhone primero agrega el panel a la pantalla de inicio:
+          toca <strong>Compartir</strong> → <strong>Agregar a inicio</strong>, ábrelo desde ese ícono, entra y vuelve aquí. (Necesita iOS 16.4 o más reciente.)</div>`;
+      } else if (!soportaPush()) {
+        estado = '<div class="alerta">Este navegador no permite notificaciones. En Android usa Chrome.</div>';
+      } else if (sub) {
+        estado = `<div class="estado-push si"><span>✓ Activadas en este celular</span>
+          <button type="button" class="mini" id="desactivar">Desactivar aquí</button></div>`;
+      } else if (Notification.permission === 'denied') {
+        estado = `<div class="alerta">Las notificaciones están bloqueadas para este sitio. Actívalas en los ajustes del navegador
+          (permisos del sitio → Notificaciones) y vuelve a intentar.</div>`;
+      } else {
+        estado = `<form id="fact" class="tarjeta" style="margin:0">
+          <label for="nomdisp" style="margin-top:0">¿De quién es este celular?</label>
+          <input id="nomdisp" maxlength="40" placeholder="Ej. Celular de Ana" required>
+          <div class="acciones"><button class="btn oro">🔔 Activar notificaciones en este celular</button></div>
+        </form>`;
+      }
       $vista.innerHTML = `
-        <details class="mas-info" style="margin-top:0" ${c.numeros.length ? '' : 'open'}>
-          <summary>¿Cómo activarlo? (una vez por cada número)</summary>
-          <ol class="ayuda pasos">
-            <li>Entra a <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> y guarda en tus contactos el número que aparece ahí.</li>
-            <li>Desde ese WhatsApp envíale el mensaje de autorización que indica la página.</li>
-            <li>Te responde con tu <strong>apikey</strong>. Escríbela abajo junto al número y toca Guardar.</li>
-            <li>Toca <strong>Enviar prueba</strong> para confirmar que llega.</li>
-          </ol>
-        </details>
+        ${estado}
+        <h2>Celulares que reciben avisos</h2>
+        <div class="lista tarjeta compacta">${d.dispositivos.length ? d.dispositivos.map(x => `
+          <div class="perfume"><div class="linea"><div>📱 ${esc(x.nombre)}<div class="sec">desde ${fechaCorta(x.creado)}</div></div>
+            <button type="button" class="mini" data-quitar-disp="${x.id}">Quitar</button></div></div>`).join('')
+          : '<p class="vacio" style="padding:14px">Ninguno todavía. Actívalas en cada celular desde esta pantalla.</p>'}</div>
+
         <form id="fav">
-          ${nums.map((n, i) => `
-            <div class="tarjeta" style="margin-top:12px">
-              <div class="sub-titulo" style="margin-top:0">Número ${i + 1}${i ? ' (opcional)' : ''}</div>
-              <div class="grid2">
-                <div><label for="nom${i}">Nombre</label><input id="nom${i}" maxlength="40" value="${esc(n.nombre)}" placeholder="Ej. Ana"></div>
-                <div><label for="tel${i}">WhatsApp</label><input id="tel${i}" inputmode="tel" value="${esc(n.telefono)}" placeholder="300 123 4567"></div>
-              </div>
-              <label for="key${i}">Apikey de CallMeBot</label>
-              <input id="key${i}" type="password" autocomplete="off" placeholder="${n.tieneClave ? '•••••• guardada (escribe otra para cambiarla)' : 'La que te envió CallMeBot'}">
-            </div>`).join('')}
           <h2>¿Qué avisar?</h2>
           <div class="lista tarjeta compacta">${Object.entries(AVISOS).map(([t, [nombre, desc]]) => `
             <label class="aviso-op"><div><div>${nombre}</div><div class="sec">${desc}</div></div>
-              <input type="checkbox" data-t="${t}" ${c.activos.includes(t) ? 'checked' : ''}></label>`).join('')}</div>
+              <input type="checkbox" data-t="${t}" ${c.activos.includes(t) ? 'checked' : ''}></label>`).join('')}
+            <label class="aviso-op"><div><div>🙈 Ocultar el detalle</div><div class="sec">La notificación solo dice "Recordatorio: tienes un aviso nuevo". El detalle se ve aquí.</div></div>
+              <input type="checkbox" id="ocultar" ${c.ocultar ? 'checked' : ''}></label>
+          </div>
           <label for="hora">Hora de los avisos diarios (pendientes y esencias quietas)</label>
           <select id="hora">${horas.map(h => `<option value="${h}" ${h === c.hora ? 'selected' : ''}>${hora12(h)}</option>`).join('')}</select>
           <p class="ayuda">Los pendientes solo llegan si hay algo. Inventario y seguridad llegan en el momento.</p>
           <div class="acciones fila2">
-            <button type="button" class="btn" id="prueba" ${c.numeros.some(n => n.tieneClave) ? '' : 'disabled'}>Enviar prueba</button>
+            <button type="button" class="btn" id="prueba" ${d.dispositivos.length ? '' : 'disabled'}>Enviar prueba</button>
             <button class="btn oro">Guardar</button>
           </div>
         </form>
+
         <h2>Últimos avisos</h2>
         <div class="lista tarjeta compacta">${d.ultimos.length ? d.ultimos.map(a => `
           <div class="perfume"><div class="linea"><div style="white-space:pre-line;min-width:0">${esc(a.texto)}
             ${a.error ? `<div class="sec rojo">${esc(a.error)}</div>` : ''}</div>
             <div class="der"><span class="etiqueta ${a.ok ? 'verde' : 'rojo'}">${a.ok ? 'Enviado' : 'Falló'}</span>
               <div class="sec">${fechaCorta(new Date(Date.parse(a.fecha.replace(' ', 'T') + 'Z') - 5 * 3600e3).toISOString())}</div></div></div></div>`).join('')
-          : '<p class="vacio">Aún no se ha enviado ningún aviso.</p>'}</div>`;
+          : '<p class="vacio" style="padding:14px">Aún no se ha enviado ningún aviso.</p>'}</div>`;
+
+      document.getElementById('fact')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const boton = e.target.querySelector('button');
+        boton.disabled = true;
+        try {
+          if (await Notification.requestPermission() !== 'granted') throw new Error('No diste permiso para las notificaciones.');
+          const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
+          await navigator.serviceWorker.ready;
+          sub = await reg.pushManager.getSubscription()
+            || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveBytes(d.clavePublica) });
+          d = await api('POST', '/avisos/dispositivos', { nombre: e.target.nomdisp.value, suscripcion: sub.toJSON() });
+          aviso('Notificaciones activadas en este celular');
+          pintarTodo();
+        } catch (e2) {
+          aviso(e2.message || 'No se pudo activar.', true);
+          boton.disabled = false;
+        }
+      });
+      document.getElementById('desactivar')?.addEventListener('click', async () => {
+        try {
+          await api('POST', '/avisos/salir', { endpoint: sub.endpoint });
+          await sub.unsubscribe();
+          sub = null;
+          d = await api('GET', '/avisos');
+          aviso('Desactivadas en este celular');
+          pintarTodo();
+        } catch (e2) {
+          fallo(e2);
+        }
+      });
+      $vista.onclick = async e => {
+        const q = e.target.closest('[data-quitar-disp]');
+        if (!q || !confirm('¿Quitar ese celular? Dejará de recibir avisos.')) return;
+        try {
+          d = await api('DELETE', `/avisos/dispositivos/${q.dataset.quitarDisp}`);
+          sub = await suscripcionActual().catch(() => null);
+          aviso('Celular quitado');
+          pintarTodo();
+        } catch (e2) {
+          fallo(e2);
+        }
+      };
       const f = document.getElementById('fav');
       f.addEventListener('submit', async e => {
         e.preventDefault();
-        const datos = {
-          numeros: [0, 1].map(i => ({ nombre: f[`nom${i}`].value, telefono: f[`tel${i}`].value, apikey: f[`key${i}`].value })),
-          activos: [...f.querySelectorAll('[data-t]')].filter(x => x.checked).map(x => x.dataset.t),
-          hora: Number(f.hora.value),
-        };
         try {
-          d = await api('PUT', '/avisos', datos);
+          d = await api('PUT', '/avisos', {
+            activos: [...f.querySelectorAll('[data-t]')].filter(x => x.checked).map(x => x.dataset.t),
+            hora: Number(f.hora.value),
+            ocultar: f.ocultar.checked,
+          });
           aviso('Recordatorios guardados');
           pintarTodo();
         } catch (e2) {
@@ -1700,8 +1765,8 @@
         e.target.textContent = 'Enviando…';
         try {
           const r = await api('POST', '/avisos/prueba');
-          d.ultimos = r.ultimos;
-          aviso(r.ok ? 'Mensaje enviado. Revisa WhatsApp.' : 'No se pudo enviar: ' + r.errores.join(' · '), !r.ok);
+          d = r;
+          aviso(r.ok ? 'Enviada. Debe llegar en unos segundos.' : 'No se pudo enviar: ' + r.errores.join(' · '), !r.ok);
           pintarTodo();
         } catch (e2) {
           fallo(e2);
@@ -1724,7 +1789,7 @@
           <div><div class="principal">🎁 Empaque por loción</div><div class="sec">Bolsa, logos, etiqueta, tarjeta…</div></div>
           <div class="der">›</div></a>
         <a class="fila" href="#avisos">
-          <div><div class="principal">🔔 Recordatorios por WhatsApp</div><div class="sec">Inventario, pendientes, seguridad…</div></div>
+          <div><div class="principal">🔔 Recordatorios</div><div class="sec">Notificaciones en el celular: inventario, pendientes, seguridad…</div></div>
           <div class="der">›</div></a>
       </div>
 
@@ -1757,6 +1822,12 @@
     });
     document.getElementById('salir').addEventListener('click', async () => {
       try {
+        // Este celular deja de recibir avisos al cerrar sesión.
+        const s2 = await suscripcionActual().catch(() => null);
+        if (s2) {
+          await api('POST', '/avisos/salir', { endpoint: s2.endpoint }).catch(() => {});
+          await s2.unsubscribe().catch(() => {});
+        }
         await api('POST', '/logout');
       } catch {
         /* igual se sale */

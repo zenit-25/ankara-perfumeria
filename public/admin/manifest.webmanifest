@@ -1,0 +1,9 @@
+{
+  "name": "Notas",
+  "short_name": "Notas",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#0f0d0b",
+  "theme_color": "#0f0d0b"
+}

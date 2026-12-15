@@ -1126,7 +1126,7 @@ function revisarInventario() {
     const fila = i => `${i.codigo ? i.codigo + ' · ' : ''}${i.nombre}: ${i.falta > 0 && i.pendiente_g > 0
       ? `faltan ${(Math.round(i.falta * 10) / 10).toLocaleString('es-CO')} ${i.unidad} para los pedidos`
       : 'agotado'}${i.sugerido ? ` (comprar unos ${i.sugerido} ${i.unidad})` : ''}`;
-    avisos.enviar('inventario', lista('🛒 ANKARA · Comprar ya:', nuevos.map(fila)));
+    avisos.enviar('inventario', lista('🛒 Comprar ya:', nuevos.map(fila)));
   } catch (e) {
     console.error('Error revisando el inventario para avisos:', e);
   }
@@ -1159,12 +1159,12 @@ async function avisosDelDia(dia) {
       lista('📋 Por preparar sin fecha:', aq.sinFecha.all({ dia }).map(v => `${nombreVenta(v)} · hace ${diasDesde(v.fecha, dia)} días`)),
       lista('💳 Por cobrar:', aq.porCobrar.all({ dia }).map(v => `${nombreVenta(v)} · ${fmtPesos(v.precio)} · hace ${diasDesde(new Date(Date.parse(v.entregada_en || v.preparada_en) - 5 * 3600e3).toISOString(), dia)} días`)),
     ].filter(Boolean);
-    if (partes.length) await avisos.enviar('diario', `ANKARA · Pendientes\n\n${partes.join('\n\n')}`, dia);
+    if (partes.length) await avisos.enviar('diario', `📋 Pendientes\n\n${partes.join('\n\n')}`, dia);
   }
   if (dia.endsWith('-01') && avisos.activo('quietas')) {
     const q2 = aq.quietas.all({ dia });
     if (q2.length) {
-      await avisos.enviar('quietas', lista('🧴 ANKARA · Esencias sin ventas en 60 días:',
+      await avisos.enviar('quietas', lista('🧴 Esencias sin ventas en 60 días:',
         q2.slice(0, 15).map(e => `${e.codigo ? e.codigo + ' · ' : ''}${e.nombre}: ${Math.round(e.cantidad)} g${e.costo_unitario > 0 ? ` (~${fmtPesos(e.cantidad * e.costo_unitario)})` : ''}`)), dia);
     }
   }
@@ -1173,38 +1173,46 @@ avisos.iniciar(avisosDelDia);
 // La copia diaria avisa solo si falla.
 require('./db').alFallarRespaldo(msg => {
   // Se reintenta cada hora; el aviso sale una sola vez por día.
-  avisos.enviarUnaVez('respaldo', hoy(), `💾 ANKARA: no se pudo hacer la copia de seguridad de hoy (${msg}). Descarga una copia desde el panel.`);
+  avisos.enviarUnaVez('respaldo', hoy(), `💾 No se pudo hacer la copia de seguridad de hoy (${msg}). Descarga una copia desde el panel.`);
 });
 
-const sinClaves = c => ({
-  ...c,
-  numeros: c.numeros.map(n => ({ nombre: n.nombre || '', telefono: n.telefono, tieneClave: !!n.apikey })),
+const estadoAvisos = () => ({
+  config: avisos.leer(), tipos: avisos.TIPOS, ultimos: avisos.ultimos(),
+  dispositivos: avisos.dispositivos(), clavePublica: avisos.clavePublica(),
 });
-ruta('GET', '/avisos', () => ({ config: sinClaves(avisos.leer()), tipos: avisos.TIPOS, ultimos: avisos.ultimos() }));
+ruta('GET', '/avisos', estadoAvisos);
 
 ruta('PUT', '/avisos', ({ body }) => {
-  const actual = avisos.leer();
-  if (!Array.isArray(body.numeros) || body.numeros.length > 2) throw new HttpError(400, 'Máximo 2 números.');
-  const numeros = body.numeros.map((n, i) => {
-    const telefono = avisos.normalizarTelefono(n.telefono);
-    if (!telefono) return null;
-    if (telefono.length < 11 || telefono.length > 16) throw new HttpError(400, `El número ${i + 1} no parece válido.`);
-    const previo = actual.numeros.find(x => x.telefono === telefono);
-    const apikey = String(n.apikey || '').trim() || previo?.apikey || '';
-    if (apikey && !/^[A-Za-z0-9_-]{3,40}$/.test(apikey)) throw new HttpError(400, `La clave del número ${i + 1} no es válida.`);
-    return { nombre: texto(n.nombre, 'nombre', { max: 40 }) || '', telefono, apikey };
-  }).filter(Boolean);
   const activos = (Array.isArray(body.activos) ? body.activos : []).filter(t => avisos.TIPOS.includes(t));
   const hora = Number(body.hora);
   if (!Number.isInteger(hora) || hora < 5 || hora > 20) throw new HttpError(400, 'Hora no válida.');
-  avisos.guardar({ numeros, activos, hora });
+  avisos.guardar({ activos, hora, ocultar: body.ocultar !== false });
   avisos.programar();
-  return { config: sinClaves(avisos.leer()), tipos: avisos.TIPOS, ultimos: avisos.ultimos() };
+  return estadoAvisos();
+});
+
+// Inscribir este celular (solo con sesión iniciada en el panel).
+ruta('POST', '/avisos/dispositivos', ({ body }) => {
+  const nombre = texto(body.nombre, 'nombre', { max: 40 }) || 'Celular';
+  if (avisos.dispositivos().length >= 5) throw new HttpError(409, 'Ya hay 5 celulares. Quita uno primero.');
+  if (!avisos.inscribir(nombre, body.suscripcion)) throw new HttpError(400, 'No se pudo activar en este celular.');
+  return estadoAvisos();
+});
+
+ruta('DELETE', '/avisos/dispositivos/(\\d+)', ({ params }) => {
+  if (!avisos.quitarDispositivo(Number(params[0]))) throw new HttpError(404, 'Ese celular ya no está.');
+  return estadoAvisos();
+});
+
+// Al cerrar sesión, el celular deja de recibir avisos.
+ruta('POST', '/avisos/salir', ({ body }) => {
+  avisos.quitarEndpoint(body.endpoint);
+  return { ok: true };
 });
 
 ruta('POST', '/avisos/prueba', async () => {
-  const errores = await avisos.enviar('prueba', '✅ ANKARA: los recordatorios por WhatsApp funcionan.');
-  return { ok: !errores.length, errores, ultimos: avisos.ultimos() };
+  const errores = await avisos.enviar('prueba', '✅ Las notificaciones funcionan en este celular.');
+  return { ok: !errores.length, errores, ...estadoAvisos() };
 });
 
 // Copia de seguridad: descarga la base de datos completa.

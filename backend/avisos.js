@@ -1,8 +1,10 @@
-// Recordatorios por WhatsApp con CallMeBot (https://www.callmebot.com).
+// Recordatorios del panel como notificaciones del navegador (Web Push).
+// Solo los celulares que las activan desde el panel (con la contraseña) las reciben.
 // No revisa nada en segundo plano: los avisos salen cuando pasa algo (una venta, un
 // intento fallido de contraseña, una copia que falla) o con una sola alarma programada
 // para la próxima hora del aviso diario, que se vuelve a programar al sonar.
 const { db } = require('./db');
+const { crearClavesVapid, enviarPush } = require('./webpush');
 
 const getConfig = db.prepare('SELECT valor FROM config WHERE clave = ?');
 const setConfig = db.prepare(
@@ -19,63 +21,97 @@ db.exec(`
     error TEXT
   );
   CREATE INDEX IF NOT EXISTS ix_avisos_tipo ON avisos_log(tipo, clave);
+  -- Celulares que activaron las notificaciones.
+  CREATE TABLE IF NOT EXISTS dispositivos (
+    id INTEGER PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    creado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `);
+
+// Claves VAPID del servidor (se crean una sola vez).
+let claves = null;
+try {
+  claves = JSON.parse(getConfig.get('vapid')?.valor || 'null');
+} catch {
+  claves = null;
+}
+if (!claves) {
+  claves = crearClavesVapid();
+  setConfig.run('vapid', JSON.stringify(claves));
+}
+const CONTACTO = 'https://ankaraperfumes.shop';
+const clavePublica = () => claves.publica;
 
 // Tipos de aviso que se pueden prender o apagar en el panel.
 const TIPOS = ['inventario', 'diario', 'seguridad', 'quietas', 'respaldo'];
-const PREDETERMINADO = { activos: TIPOS, hora: 8, numeros: [] };
+const PREDETERMINADO = { activos: TIPOS, hora: 8, ocultar: true };
+// A dónde lleva cada aviso al tocarlo.
+const DESTINO = { inventario: '#inventario', diario: '#ventas', quietas: '#inventario', seguridad: '#avisos', respaldo: '#mas' };
 
 function leer() {
   try {
-    return { ...PREDETERMINADO, ...JSON.parse(getConfig.get('avisos')?.valor || '{}') };
+    const c = JSON.parse(getConfig.get('avisos')?.valor || '{}');
+    return { activos: c.activos || PREDETERMINADO.activos, hora: c.hora ?? 8, ocultar: c.ocultar ?? true };
   } catch {
     return { ...PREDETERMINADO };
   }
 }
 function guardar(c) {
-  setConfig.run('avisos', JSON.stringify(c));
+  setConfig.run('avisos', JSON.stringify({ activos: c.activos, hora: c.hora, ocultar: !!c.ocultar }));
 }
-const activo = tipo => {
-  const c = leer();
-  return c.numeros.some(n => n.telefono && n.apikey) && c.activos.includes(tipo);
-};
 
-/** Teléfono con indicativo (+57 si es un celular colombiano de 10 dígitos). */
-function normalizarTelefono(t) {
-  const d = String(t || '').replace(/[^\d]/g, '');
-  if (!d) return '';
-  if (d.length === 10 && d.startsWith('3')) return '+57' + d;
-  return '+' + d;
+const qDisp = {
+  todos: db.prepare('SELECT * FROM dispositivos ORDER BY id'),
+  lista: db.prepare('SELECT id, nombre, creado FROM dispositivos ORDER BY id'),
+  guardar: db.prepare(`INSERT INTO dispositivos (nombre, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET nombre = excluded.nombre, p256dh = excluded.p256dh, auth = excluded.auth`),
+  borrar: db.prepare('DELETE FROM dispositivos WHERE id = ?'),
+  borrarEndpoint: db.prepare('DELETE FROM dispositivos WHERE endpoint = ?'),
+};
+const hayDispositivos = () => qDisp.todos.all().length > 0;
+const activo = tipo => hayDispositivos() && leer().activos.includes(tipo);
+
+/** Inscribe (o actualiza) un celular. Solo se llama desde el panel con sesión iniciada. */
+function inscribir(nombre, sub) {
+  const ok = sub && typeof sub.endpoint === 'string' && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000
+    && sub.keys && /^[A-Za-z0-9_-]{80,100}$/.test(sub.keys.p256dh || '') && /^[A-Za-z0-9_-]{16,30}$/.test(sub.keys.auth || '');
+  if (!ok) return false;
+  qDisp.guardar.run(nombre, sub.endpoint, sub.keys.p256dh, sub.keys.auth);
+  return true;
 }
 
 const insLog = db.prepare('INSERT INTO avisos_log (tipo, clave, texto, ok, error) VALUES (?, ?, ?, ?, ?)');
 const yaEnviado = db.prepare('SELECT 1 FROM avisos_log WHERE tipo = ? AND clave = ? AND ok = 1 LIMIT 1');
 
-/** Envía el texto a todos los números configurados. Devuelve los errores (vacío = bien). */
+/** Envía la notificación a todos los celulares inscritos. Devuelve los errores (vacío = bien). */
 async function enviar(tipo, texto, clave = null) {
-  const { numeros } = leer();
-  const destinos = numeros.filter(n => n.telefono && n.apikey);
+  const { ocultar } = leer();
+  // Título neutro siempre. Con "ocultar", el detalle solo se ve dentro del panel.
+  const mensaje = ocultar
+    ? { title: 'Recordatorio', body: 'Tienes un aviso nuevo.', url: '/admin/#avisos' }
+    : { title: 'Recordatorio', body: texto.slice(0, 400), url: '/admin/' + (DESTINO[tipo] || '#avisos') };
+  const destinos = qDisp.todos.all();
   const errores = [];
-  for (const n of destinos) {
-    const url = 'https://api.callmebot.com/whatsapp.php?' + new URLSearchParams({
-      phone: n.telefono, text: texto, apikey: n.apikey,
-    });
+  let enviados = 0;
+  for (const d of destinos) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
-      const cuerpo = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      // CallMeBot responde 200 aunque falle; el texto dice si se encoló el mensaje.
-      if (!r.ok || /error|invalid|not allowed|apikey is/i.test(cuerpo) && !/queued|sent/i.test(cuerpo)) {
-        errores.push(`${n.nombre || n.telefono}: ${cuerpo.slice(0, 160) || 'HTTP ' + r.status}`);
-      }
+      const r = await enviarPush(d, mensaje, claves, CONTACTO);
+      if (r.ok) enviados += 1;
+      else if (r.vencida) {
+        qDisp.borrar.run(d.id); // ese celular ya no acepta notificaciones
+        errores.push(`${d.nombre}: ya no acepta notificaciones (se quitó)`);
+      } else errores.push(`${d.nombre}: error ${r.status}`);
     } catch (e) {
-      errores.push(`${n.nombre || n.telefono}: ${e.name === 'TimeoutError' ? 'sin respuesta de CallMeBot' : e.message}`);
+      errores.push(`${d.nombre}: ${e.name === 'TimeoutError' ? 'sin respuesta' : e.message}`);
     }
-    // CallMeBot pide no enviar mensajes seguidos muy rápido.
-    if (destinos.length > 1) await new Promise(r => setTimeout(r, 3000));
   }
-  if (!destinos.length) errores.push('No hay números configurados.');
-  insLog.run(tipo, clave, texto, errores.length < destinos.length ? 1 : 0, errores.join(' | ') || null);
-  if (errores.length) console.error('Aviso por WhatsApp con errores:', errores.join(' | '));
+  if (!destinos.length) errores.push('No hay celulares con notificaciones activadas.');
+  insLog.run(tipo, clave, texto, enviados > 0 ? 1 : 0, errores.join(' | ') || null);
+  if (errores.length) console.error('Aviso con errores:', errores.join(' | '));
   return errores;
 }
 
@@ -95,15 +131,15 @@ function loginFallido(ip, bloqueado) {
   if (!activo('seguridad')) return;
   const n = intentos.length;
   if (bloqueado) {
-    enviar('seguridad', `🔐 ANKARA: el panel se bloqueó 15 minutos por ${n} intentos fallidos de contraseña (IP ${ip}). Si no fuiste tú, cambia la contraseña.`);
+    enviar('seguridad', `🔐 El panel se bloqueó 15 minutos por ${n} intentos fallidos de contraseña (IP ${ip}). Si no fuiste tú, cambia la contraseña.`);
     ultimoAvisoSeguridad = ahora;
   } else if (n === 3 && ahora - ultimoAvisoSeguridad > 15 * 60 * 1000) {
-    enviar('seguridad', `🔐 ANKARA: 3 intentos fallidos de contraseña en el panel (IP ${ip}).`);
+    enviar('seguridad', `🔐 3 intentos fallidos de contraseña en el panel (IP ${ip}).`);
     ultimoAvisoSeguridad = ahora;
   }
 }
 function passwordCambiada() {
-  if (activo('seguridad')) enviar('seguridad', '🔐 ANKARA: se cambió la contraseña del panel. Si no fuiste tú, avisa de inmediato.');
+  if (activo('seguridad')) enviar('seguridad', '🔐 Se cambió la contraseña del panel. Si no fuiste tú, avisa de inmediato.');
 }
 
 // ---------- Aviso diario programado ----------
@@ -147,9 +183,12 @@ function iniciar(tarea) {
   if (horaCO >= leer().hora && horaCO < 20) setTimeout(correrDiario, 60 * 1000).unref?.();
 }
 
-const ultimos = db.prepare(`SELECT id, fecha, tipo, texto, ok, error FROM avisos_log WHERE tipo != 'dia' ORDER BY id DESC LIMIT 20`);
+const ultimos = db.prepare(`SELECT id, fecha, tipo, texto, ok, error FROM avisos_log WHERE tipo != 'dia' ORDER BY id DESC LIMIT 30`);
 
 module.exports = {
-  TIPOS, leer, guardar, activo, normalizarTelefono, enviar, enviarUnaVez,
-  loginFallido, passwordCambiada, iniciar, programar, ultimos: () => ultimos.all(),
+  TIPOS, leer, guardar, activo, enviar, enviarUnaVez, loginFallido, passwordCambiada, iniciar, programar,
+  ultimos: () => ultimos.all(), clavePublica, inscribir,
+  dispositivos: () => qDisp.lista.all(),
+  quitarDispositivo: id => qDisp.borrar.run(id).changes > 0,
+  quitarEndpoint: endpoint => qDisp.borrarEndpoint.run(String(endpoint || '')),
 };

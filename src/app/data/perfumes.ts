@@ -2035,7 +2035,7 @@ export const COLORES_ACORDES: Record<string, string> = {
 export const WHATSAPP = '573045624534';
 
 // Mensaje de la franja superior. Déjalo vacío ('') para ocultarla.
-export const PROMO = 'Envío gratis en compras desde $100.000';
+export const PROMO = '';
 
 // Usuario de Instagram, sin @.
 export const INSTAGRAM = 'ankara.perfum';

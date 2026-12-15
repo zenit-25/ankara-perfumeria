@@ -1710,7 +1710,17 @@
         try {
           if (await Notification.requestPermission() !== 'granted') throw new Error('No diste permiso para las notificaciones.');
           const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
-          await navigator.serviceWorker.ready;
+          // Se espera a que el receptor quede activo. (No se usa serviceWorker.ready: si el
+          // panel se abrió como "/admin" sin barra final, eso nunca termina.)
+          await new Promise((listo, error) => {
+            const w = reg.installing || reg.waiting || reg.active;
+            if (!w || w.state === 'activated') return listo();
+            const t = setTimeout(() => error(new Error('El celular tardó demasiado. Intenta de nuevo.')), 20000);
+            w.addEventListener('statechange', () => {
+              if (w.state === 'activated') { clearTimeout(t); listo(); }
+              if (w.state === 'redundant') { clearTimeout(t); error(new Error('No se pudo instalar. Intenta de nuevo.')); }
+            });
+          });
           sub = await reg.pushManager.getSubscription()
             || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveBytes(d.clavePublica) });
           d = await api('POST', '/avisos/dispositivos', { nombre: e.target.nomdisp.value, suscripcion: sub.toJSON() });

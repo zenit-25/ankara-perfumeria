@@ -125,7 +125,12 @@ function estatico(req, res, url) {
     res.writeHead(400).end('Bad request');
     return;
   }
-  const esAdmin = urlPath === '/admin' || urlPath.startsWith('/admin/');
+  // "/admin" → "/admin/" para que el panel y sus notificaciones queden en la misma carpeta.
+  if (urlPath === '/admin') {
+    res.writeHead(301, { Location: '/admin/' + url.search, ...CABECERAS_ADMIN }).end();
+    return;
+  }
+  const esAdmin = urlPath.startsWith('/admin/');
   const extra = esAdmin ? CABECERAS_ADMIN : {};
   const file = path.join(ROOT, urlPath);
   if (!file.startsWith(ROOT)) {

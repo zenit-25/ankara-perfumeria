@@ -57,7 +57,7 @@
     }
     let res;
     try {
-      res = await fetch('/api/admin' + ruta, opciones);
+      res = await fetch('/nk-system2/api' + ruta, opciones);
     } catch {
       throw Object.assign(new Error('Sin conexión. Revisa tu internet.'), { status: 0 });
     }
@@ -180,7 +180,7 @@
   async function cargarCatalogo() {
     if (catalogo.length) return;
     try {
-      const r = await fetch('/admin/catalogo.json', { cache: 'no-cache' });
+      const r = await fetch('/nk-system2/catalogo.json', { cache: 'no-cache' });
       if (r.ok) catalogo = await r.json();
     } catch {
       /* sin catálogo se puede escribir el nombre a mano */
@@ -195,7 +195,7 @@
     } catch (e) {
       $nav.hidden = true;
       pintar(`<div class="acceso"><img src="/img/monograma.png" alt=""><h2>Panel no disponible</h2>
-        <p class="vacio">${esc(e.status === 404 ? 'El panel solo funciona en https://ankaraperfumes.shop/admin' : e.message)}</p></div>`, 'Panel ANKARA');
+        <p class="vacio">${esc(e.status === 404 ? 'El panel solo funciona en https://ankaraperfumes.shop/nk-system2/' : e.message)}</p></div>`, 'Panel ANKARA');
       return;
     }
     if (!estado.configurado) return mostrarConfiguracion();
@@ -287,9 +287,9 @@
     const [sec, id] = location.hash.slice(1).split('/');
     const vistas = {
       ventas: vistaVentas, nueva: vistaNueva, venta: () => vistaVenta(id), inventario: vistaInventario,
-      resumen: () => vistaResumen(id), finanzas: () => vistaFinanzas(id), recetas: vistaRecetas, empaque: vistaEmpaque, avisos: vistaAvisos, mas: vistaMas,
+      resumen: () => vistaResumen(id), finanzas: () => vistaFinanzas(id), recetas: vistaRecetas, empaque: vistaEmpaque, avisos: vistaAvisos, mas: vistaMas, clientes: vistaClientes,
     };
-    marcarNav(sec === 'nueva' || sec === 'venta' ? 'ventas' : sec === 'recetas' || sec === 'empaque' || sec === 'avisos' ? 'mas' : sec);
+    marcarNav(sec === 'nueva' || sec === 'venta' || sec === 'clientes' ? 'ventas' : sec === 'recetas' || sec === 'empaque' || sec === 'avisos' ? 'mas' : sec);
     (vistas[sec] || vistaVentas)();
   }
   // Vuelve a pintar la vista actual sin cerrar nada más (después de guardar algo).
@@ -320,6 +320,10 @@
     let datos;
     try {
       datos = await api('GET', `/ventas?estado=${pestanaVentas}`);
+      api('GET', '/clientes').then(c => {
+        const el = document.getElementById('accClientes');
+        if (el) el.innerHTML = c.paraEscribir ? `<span class="etiqueta rojo">${c.paraEscribir} para escribir</span>` : '';
+      }).catch(() => {});
     } catch (e) {
       return fallo(e);
     }
@@ -348,6 +352,9 @@
     }[pestanaVentas];
     const sinPagar = datos.ventas.filter(v => v.estado !== 'por_preparar' && !v.pagada_en);
     pintar(`
+      <a class="fila delgada" href="#clientes" style="margin-bottom:10px">
+        <div><div class="principal">👥 Clientes</div><div class="sec">Recargas y pagos pendientes por WhatsApp</div></div>
+        <div class="der"><span id="accClientes"></span> ›</div></a>
       <div class="pestanas">
         <button data-p="por_preparar" class="${pestanaVentas === 'por_preparar' ? 'activo' : ''}">Por preparar (${c.por_preparar})</button>
         <button data-p="preparada" class="${pestanaVentas === 'preparada' ? 'activo' : ''}">Preparadas (${c.preparada})</button>
@@ -459,8 +466,10 @@
     pintar('<p class="cargando">Cargando…</p>', 'Nueva venta');
     let insumos;
     let recetas;
+    let conocidos = [];
     try {
       [{ insumos }, { recetas }] = await Promise.all([api('GET', '/insumos'), api('GET', '/recetas'), cargarCatalogo()]);
+      conocidos = (await api('GET', '/clientes').catch(() => ({ clientes: [] }))).clientes;
     } catch (e) {
       return fallo(e);
     }
@@ -478,9 +487,11 @@
           <div><label for="fecha">Fecha</label><input id="fecha" type="date" value="${hoy()}"></div>
         </div>
         <div class="grid2">
-          <div><label for="cliente">Cliente (opcional)</label><input id="cliente" autocomplete="off" maxlength="120"></div>
-          <div><label for="entrega">Para entregar el (opcional)</label><input id="entrega" type="date" min="${hoy()}"></div>
+          <div><label for="cliente">Cliente (opcional)</label><input id="cliente" autocomplete="off" maxlength="120" list="conocidos">
+            <datalist id="conocidos">${conocidos.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist></div>
+          <div><label for="telefono">WhatsApp (opcional)</label><input id="telefono" type="tel" inputmode="tel" maxlength="20" placeholder="3001234567"></div>
         </div>
+        <label for="entrega">Para entregar el (opcional)</label><input id="entrega" type="date" min="${hoy()}">
         <label for="nota">Nota (opcional)</label>
         <textarea id="nota" maxlength="500"></textarea>
         <p class="error" id="err" hidden></p>
@@ -491,6 +502,11 @@
       </form>`, 'Nueva venta');
     const f = document.getElementById('f');
     buscadorEsencia(document.getElementById('esencia'), insumos, e => (esencia = e));
+    // Si el cliente ya compró antes, se trae su teléfono.
+    f.cliente.addEventListener('change', () => {
+      const c = conocidos.find(x => normal(x.nombre).trim() === normal(f.cliente.value).trim());
+      if (c && c.telefono && !f.telefono.value) f.telefono.value = telTxt(c.telefono);
+    });
     f.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => {
       tamano = Number(b.dataset.ml);
       f.querySelectorAll('.chips button').forEach(x => x.classList.toggle('activo', x === b));
@@ -509,6 +525,7 @@
         precio: f.precio.value.replace(/[^\d.,]/g, ''),
         fecha: f.fecha.value,
         cliente: f.cliente.value,
+        telefono: f.telefono.value,
         nota: f.nota.value,
         entrega: f.entrega.value,
         ...(esencia.id ? { esencia_id: esencia.id } : { esencia_nombre: esencia.nombre, esencia_codigo: esencia.codigo, esencia_casa: esencia.casa }),
@@ -544,7 +561,7 @@
           <div>
             <div class="grande">${esc(nombreEsencia(venta))}</div>
             ${venta.casa ? `<div class="meta">${esc(venta.casa)}</div>` : ''}
-            <div class="meta">${venta.tamano_ml} ml · ${fechaCorta(venta.fecha)}${venta.cliente ? ' · ' + esc(venta.cliente) : ''}</div>
+            <div class="meta">${venta.tamano_ml} ml · ${fechaCorta(venta.fecha)}${venta.cliente ? ' · ' + esc(venta.cliente) : ''}${venta.telefono ? ' · 📱 ' + telTxt(venta.telefono) : ''}</div>
             ${venta.entrega && venta.estado === 'por_preparar' ? (([c, t]) => `<span class="etiqueta ${c}" style="margin-top:6px">📅 ${t}</span>`)(entregaTxt(venta.entrega)) : ''}
             ${venta.nota ? `<div class="meta">📝 ${esc(venta.nota)}</div>` : ''}
           </div>
@@ -552,6 +569,7 @@
           <span class="etiqueta ${est.clase}">${est.nombre}</span></div>
         </div>
         ${bloqueCostos(venta, lista)}
+        ${venta.cliente || venta.telefono ? botonWa(venta.telefono, msgPedido(venta), null, 'Enviar resumen al cliente') : ''}
         <button class="pago bloque ${venta.pagada_en ? 'si' : ''}" data-pago-venta="${venta.id}" data-pagada="${venta.pagada_en ? 1 : 0}">
           ${venta.pagada_en ? `✓ Pagada el ${fechaCorta(new Date(Date.parse(venta.pagada_en) - 5 * 3600 * 1000).toISOString())}` : '○ Sin pagar · tocar cuando te paguen'}</button>
       </div>`;
@@ -698,8 +716,9 @@
         </div>
         <div class="grid2">
           <div><label for="cliente">Cliente</label><input id="cliente" maxlength="120" value="${esc(venta.cliente || '')}"></div>
-          <div><label for="entrega">Para entregar el</label><input id="entrega" type="date" value="${esc(venta.entrega || '')}"></div>
+          <div><label for="telefono">WhatsApp</label><input id="telefono" type="tel" inputmode="tel" maxlength="20" value="${esc(telTxt(venta.telefono))}" placeholder="3001234567"></div>
         </div>
+        <label for="entrega">Para entregar el</label><input id="entrega" type="date" value="${esc(venta.entrega || '')}">
         <label for="nota">Nota</label><textarea id="nota" maxlength="500">${esc(venta.nota || '')}</textarea>
         <div class="acciones"><button class="btn oro">Guardar cambios</button></div>
       </form>`);
@@ -711,7 +730,7 @@
     }));
     f.addEventListener('submit', async e => {
       e.preventDefault();
-      const datos = { precio: f.precio.value.replace(/[^\d.,]/g, ''), fecha: f.fecha.value, cliente: f.cliente.value, nota: f.nota.value, entrega: f.entrega.value };
+      const datos = { precio: f.precio.value.replace(/[^\d.,]/g, ''), fecha: f.fecha.value, cliente: f.cliente.value, telefono: f.telefono.value, nota: f.nota.value, entrega: f.entrega.value };
       if (puedeCambiarTamano && tamano !== venta.tamano_ml) datos.tamano_ml = tamano;
       try {
         await api('PATCH', `/ventas/${venta.id}`, datos);
@@ -830,7 +849,7 @@
    * (suman al inventario) y empaque, publicidad u otros (gastos). Con "Guardar y otra"
    * se queda abierta para seguir registrando, conservando la sección y el proveedor.
    */
-  async function hojaRegistrar({ seccion = null, insumoId = null, cargar = false, proveedor = '' } = {}) {
+  async function hojaRegistrar({ seccion = null, insumoId = null, cargar = false, proveedor = '', cantidad = '', costo = '' } = {}) {
     let insumos;
     try {
       [{ insumos }] = await Promise.all([api('GET', '/insumos'), cargarCatalogo()]);
@@ -924,7 +943,12 @@
         (categoria ? f.monto : $otra).focus();
       });
     };
-    if (seccion) pintarForm();
+    if (seccion) {
+      pintarForm();
+      // Repetir una compra: llega con cantidad y valor de la anterior.
+      if (cantidad && f.cantidad) f.cantidad.value = String(cantidad).replace('.', ',');
+      if (costo && f.costo) f.costo.value = costo;
+    }
 
     document.getElementById('secs')?.addEventListener('click', e => {
       const b = e.target.closest('[data-s]');
@@ -1055,6 +1079,14 @@
 
     try {
       const { movimientos } = await api('GET', `/insumos/${i.id}/historial`);
+      const ultCompra = movimientos.find(m => m.motivo === 'compra' && m.delta > 0);
+      if (ultCompra && document.getElementById('comprar')) {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.textContent = `🔁 Repetir: ${cant(ultCompra.delta, i.unidad)}${ultCompra.costo ? ' · ' + pesos(ultCompra.costo) : ''}${ultCompra.proveedor ? ' · ' + ultCompra.proveedor : ''}`;
+        b.addEventListener('click', () => hojaRegistrar({ insumoId: i.id, cantidad: ultCompra.delta, costo: ultCompra.costo || '', proveedor: ultCompra.proveedor || '' }));
+        document.getElementById('comprar').after(b);
+      }
       const motivos = { preparacion: 'Preparación', deshacer: 'Deshacer', compra: 'Compra', ajuste: 'Corrección' };
       const $h = document.getElementById('hist');
       if ($h) {
@@ -1191,6 +1223,15 @@
         </div>`;
       }).join('') + (!verTodos && orden.length > 8 ? `<button class="btn" data-ver-todos>Ver los ${orden.length}</button>` : '');
     };
+    api('GET', '/clientes').then(c => {
+      const el = document.getElementById('paraEscribir');
+      if (!el || !c.paraEscribir) return;
+      const deben = c.deben.filter(x => x.mostrar);
+      el.innerHTML = `<a class="fila" href="#clientes" style="margin-top:14px">
+        <div><div class="principal">👥 ${c.paraEscribir} ${c.paraEscribir === 1 ? 'cliente' : 'clientes'} para escribir</div>
+        <div class="sec">${[c.recargas.length ? `${c.recargas.length} recarga${c.recargas.length === 1 ? '' : 's'}` : '', deben.length ? `${deben.length} por cobrar (${pesos(deben.reduce((s, x) => s + x.total, 0))})` : ''].filter(Boolean).join(' · ')}</div></div>
+        <div class="der">›</div></a>`;
+    }).catch(() => {});
     const tamanos = [30, 50, 100].map(ml => d.porTamano.find(t => t.tamano_ml === ml) || { tamano_ml: ml, n: 0, total: 0 });
     pintar(`
       ${selectorMes(d.porMes, mes)}
@@ -1210,6 +1251,7 @@
         </div>
       </a>
 
+      <div id="paraEscribir"></div>
       <div style="margin-top:14px">${bloqueComprar(d.comprar, false)}</div>
 
       <h2>Perfumes</h2>
@@ -1431,7 +1473,10 @@
           <button type="button" class="btn peligro" id="borrarMov">Borrar</button>
           <button class="btn oro">Guardar</button>
         </div>
+        ${esCompra && m.insumo_id ? '<div class="acciones"><button type="button" class="btn" id="repetirMov">🔁 Repetir esta compra hoy</button></div>' : ''}
       </form>`);
+    document.getElementById('repetirMov')?.addEventListener('click', () =>
+      hojaRegistrar({ insumoId: m.insumo_id, cantidad: m.cantidad, costo: m.monto || '', proveedor: m.proveedor || '' }));
     const f = document.getElementById('fmov');
     const err = document.getElementById('err');
     const ruta = esCompra ? `/movimientos/${m.id}` : `/caja/${m.id}`;
@@ -1480,7 +1525,22 @@
     const campo = (r, c, etiqueta, unidad) => `
       <div><label for="${c}-${r.tamano_ml}">${etiqueta} (${unidad})</label>
       <input id="${c}-${r.tamano_ml}" data-ml="${r.tamano_ml}" data-c="${c}" inputmode="decimal" value="${r[c] || ''}" placeholder="0"></div>`;
-    pintar(`
+    const g = await api('GET', '/ganancias').catch(() => null);
+    const ganancias = g ? `
+      <h2 style="margin-top:0">💰 Ganancia por tamaño</h2>
+      <div class="kpis tres">${g.tamanos.map(t => `
+        <div class="kpi"><div class="t">${t.tamano_ml} ml · ${pesos(t.precio)}</div>
+          <div class="v ${t.ganancia < 0 ? 'neg' : 'pos'}">${pesos(t.ganancia)}</div>
+          <div class="s">costo ${pesos(t.costo)} · ${t.margen}%</div>
+          ${t.real ? `<div class="s">real: ${pesos(t.real.ganancia)} (${t.real.n} vendidas)</div>` : ''}</div>`).join('')}</div>
+      <details class="mas-info"><summary>¿De dónde sale el costo?</summary>
+        ${g.tamanos.map(t => `<div class="historial" style="margin-top:8px"><div><strong>${t.tamano_ml} ml</strong><span></span></div>
+          ${t.partes.map(p => `<div><span>${esc(p.nombre)}</span><span>${p.costo ? pesos(p.costo) : 'sin costo'}</span></div>`).join('')}</div>`).join('')}
+        <p class="ayuda">La esencia se calcula con el costo promedio de tus esencias (${pesos(g.costoEsencia)} por g). "Real" es el promedio de las lociones ya preparadas, con su costo exacto.</p>
+      </details>
+      ${g.tamanos.some(t => t.incompleto) ? '<p class="ayuda">⚠️ Algunos insumos no tienen costo: la ganancia real es algo menor. Complétalos en Inventario y Empaque.</p>' : ''}` : '';
+    pintar(`${ganancias}
+      <h2>⚖️ Recetas</h2>
       <p class="ayuda" style="margin-top:0">Lo que lleva cada loción. Es lo que sale en el checklist y se descuenta del inventario.
         La <strong>merma</strong> (alcohol para limpiar y lo que se evapora) también se descuenta y suma al costo.</p>
       <form id="fr">
@@ -1509,8 +1569,10 @@
         porTamano[ml][inp.dataset.c] = inp.value.trim();
       });
       try {
+
         await api('PUT', '/recetas', { recetas: Object.values(porTamano) });
         aviso('Recetas guardadas');
+        vistaRecetas();
       } catch (e2) {
         fallo(e2);
       }
@@ -1623,7 +1685,7 @@
     diario: ['📋 Pendientes', 'Entregas de mañana, atrasadas, por preparar y por cobrar'],
     seguridad: ['🔐 Seguridad', 'Intentos fallidos de contraseña o cambio de contraseña'],
     quietas: ['🧴 Esencias quietas', 'El día 1 de cada mes: esencias sin ventas en 60 días'],
-    respaldo: ['💾 Copia de seguridad', 'Solo si la copia diaria falla'],
+    respaldo: ['💾 Copia de seguridad', 'Si la copia diaria falla, y cada semana para descargarla (solo si hubo cambios)'],
   };
   const soportaPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1634,7 +1696,7 @@
   };
   async function suscripcionActual() {
     if (!soportaPush()) return null;
-    const reg = await navigator.serviceWorker.getRegistration('/admin/');
+    const reg = await navigator.serviceWorker.getRegistration('/nk-system2/');
     return reg ? reg.pushManager.getSubscription() : null;
   }
 
@@ -1709,9 +1771,9 @@
         boton.disabled = true;
         try {
           if (await Notification.requestPermission() !== 'granted') throw new Error('No diste permiso para las notificaciones.');
-          const reg = await navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' });
+          const reg = await navigator.serviceWorker.register('/nk-system2/sw.js', { scope: '/nk-system2/' });
           // Se espera a que el receptor quede activo. (No se usa serviceWorker.ready: si el
-          // panel se abrió como "/admin" sin barra final, eso nunca termina.)
+          // panel se abrió como "/nk-system2" sin barra final, eso nunca termina.)
           await new Promise((listo, error) => {
             const w = reg.installing || reg.waiting || reg.active;
             if (!w || w.state === 'activated') return listo();
@@ -1788,15 +1850,116 @@
     pintarTodo();
   }
 
+  // ---------- Clientes: recargas y cobros por WhatsApp ----------
+  // El panel no envía nada solo: arma el mensaje y abre WhatsApp para que lo envíes tú.
+  const linkWa = (tel, txt) => `https://wa.me/${tel || ''}?text=${encodeURIComponent(txt)}`;
+  const primerNombre = n => {
+    const p = String(n || '').trim().split(/\s+/)[0] || '';
+    return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+  };
+  const perfumeTxt = x => `${x.esencia}${x.casa ? ` (inspirado en ${x.casa})` : ''}`;
+  const msgRecarga = r => `Hola ${primerNombre(r.cliente)} 👋 Te escribimos de ANKARA Perfumería.\n\n` +
+    `¿Cómo te ha ido con tu ${perfumeTxt(r)}? Por el tiempo, ya debe estar por terminarse 🧴✨\n\n` +
+    `¿Te preparamos otro de ${r.tamano_ml} ml? Respóndenos y te lo apartamos.`;
+  const msgCobro = d => `Hola ${primerNombre(d.cliente)} 👋 Te escribimos de ANKARA Perfumería.\n\n` +
+    `Te recordamos el saldo pendiente de ${pesos(d.total)} por:\n` +
+    d.items.map(i => `• ${i.esencia} ${i.tamano_ml} ml · ${pesos(i.precio)}`).join('\n') +
+    `\n\nCuando puedas nos confirmas el pago. ¡Muchas gracias! 🙏`;
+  const msgPedido = v => {
+    const estado = {
+      por_preparar: 'Ya estamos preparando tu perfume.',
+      preparada: 'Tu perfume ya está listo ✅',
+      entregada: '¡Ya fue entregado! Que lo disfrutes ✨',
+    }[v.estado];
+    return `Hola ${primerNombre(v.cliente)} 👋 Este es el resumen de tu pedido en ANKARA Perfumería:\n\n` +
+      `🧴 ${perfumeTxt(v)} · ${v.tamano_ml} ml\n💵 ${pesos(v.precio)}${v.pagada_en ? ' · pagado ✓' : ''}\n` +
+      (v.entrega && v.estado !== 'entregada' ? `📅 Entrega: ${fechaCorta(v.entrega)}\n` : '') +
+      `\n${estado}\n\n¡Gracias por tu compra!`;
+  };
+  const telTxt = t => (t ? (t.startsWith('57') && t.length === 12 ? t.slice(2).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : '+' + t) : '');
+  const botonWa = (tel, txt, clave, etiqueta) =>
+    `<a class="btn wa" href="${linkWa(tel, txt)}" target="_blank" rel="noopener" ${clave ? `data-recordado="${esc(clave)}"` : ''}>💬 ${etiqueta}</a>`;
+  // Al tocar un botón de WhatsApp con recordatorio, se marca como enviado.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-recordado]');
+    if (!a) return;
+    api('POST', '/clientes/recordado', { clave: a.dataset.recordado })
+      .then(() => setTimeout(() => { if (location.hash.startsWith('#clientes')) vistaClientes(); }, 800))
+      .catch(() => {});
+  });
+
+  const cuandoRecarga = r => (r.faltan < 0 ? `debía recargar hace ${-r.faltan} d` : r.faltan === 0 ? 'le toca hoy' : `le toca en ${r.faltan} d`);
+
+  async function vistaClientes() {
+    pintar('<p class="cargando">Cargando clientes…</p>', 'Clientes');
+    let d;
+    try {
+      d = await api('GET', '/clientes');
+    } catch (e) {
+      return fallo(e);
+    }
+    const sinTel = '<div class="sec rojo">Sin teléfono: al tocar, eliges el contacto en WhatsApp. Agrégalo editando una de sus ventas.</div>';
+    const deben = d.deben.filter(x => x.mostrar);
+    const yaCobrados = d.deben.filter(x => !x.mostrar);
+    pintar(`
+      <p class="ayuda" style="margin-top:0">El mensaje va listo: tocas el botón, se abre WhatsApp y lo envías tú. Puedes cambiarlo antes de enviar.</p>
+
+      <h2>🔁 Para recordar recarga</h2>
+      <div class="lista">${d.recargas.map(r => `
+        <div class="tarjeta cliente">
+          <div class="linea"><div><div class="principal">${esc(r.cliente)}</div>
+            <div class="sec">${esc((r.codigo ? r.codigo + ' · ' : '') + r.esencia)} · ${r.tamano_ml} ml${marcaHtml(r)}</div>
+            <div class="sec">Lo pide cada ~${r.cada} días (${r.veces} veces) · último ${fechaCorta(r.ultima)}</div></div>
+            <span class="etiqueta ${r.faltan <= 0 ? 'rojo' : 'amarillo'}">${cuandoRecarga(r)}</span></div>
+          ${r.telefono ? `<div class="sec">📱 ${telTxt(r.telefono)}</div>` : sinTel}
+          ${botonWa(r.telefono, msgRecarga(r), r.clave, 'Recordar recarga')}
+        </div>`).join('') || `<p class="vacio">Nadie por recargar en los próximos ${d.avisarAntes} días.</p>`}</div>
+
+      <h2>💳 Deben</h2>
+      <div class="lista">${deben.map(x => `
+        <div class="tarjeta cliente">
+          <div class="linea"><div><div class="principal">${esc(x.cliente)}</div>
+            <div class="sec">${x.items.map(i => `${esc(i.esencia)} ${i.tamano_ml} ml`).join(' · ')}</div>
+            <div class="sec">Entregado hace ${x.dias} días${x.recordado ? ` · último cobro ${fechaCorta(x.recordado)}` : ''}</div></div>
+            <div class="cant">${pesos(x.total)}</div></div>
+          ${x.telefono ? `<div class="sec">📱 ${telTxt(x.telefono)}</div>` : sinTel}
+          ${botonWa(x.telefono, msgCobro(x), x.clave, 'Recordar pago')}
+        </div>`).join('') || '<p class="vacio">Nadie debe por ahora. 🎉</p>'}</div>
+      ${yaCobrados.length ? `<p class="ayuda">Ya les escribiste hace poco (vuelven a salir en 3 días): ${yaCobrados.map(x => `${esc(x.cliente)} ${pesos(x.total)}`).join(' · ')}</p>` : ''}
+
+      <details class="mas-info">
+        <summary>Todos los clientes (${d.clientes.length})</summary>
+        <div class="lista tarjeta compacta">${d.clientes.map(c => `
+          <div class="perfume"><div class="linea"><div><div>${esc(c.nombre)}</div>
+            <div class="sec">${c.pedidos} ${c.pedidos === 1 ? 'pedido' : 'pedidos'} · último ${fechaCorta(c.ultima)}${c.telefono ? ' · 📱 ' + telTxt(c.telefono) : ''}</div>
+            ${c.frecuentes.map(f => `<div class="sec">🔁 ${esc(f.esencia)} cada ~${f.cada} d · próximo ${fechaCorta(f.proxima)}</div>`).join('')}</div>
+            <div class="der">${pesos(c.total)}</div></div></div>`).join('') || '<p class="vacio" style="padding:14px">Aún no hay ventas con nombre de cliente.</p>'}</div>
+      </details>
+      <p class="ayuda">La recarga se calcula cuando un cliente ha pedido el mismo perfume 2 veces o más, y sale ${d.avisarAntes} días antes de la fecha estimada.</p>`, 'Clientes');
+  }
+
   // ---------- Más ----------
+  function estadoCopiaHtml(c) {
+    if (!c) return '';
+    const cuando = c.dias === null ? 'Nunca has descargado una copia.' : c.dias === 0 ? 'Última copia descargada: hoy.' : `Última copia descargada: hace ${c.dias} día${c.dias === 1 ? '' : 's'}.`;
+    return `<div class="alerta ${c.recordar ? '' : 'info'}">${c.recordar ? '💾 ' : '✓ '}${cuando}${c.recordar ? ' Hubo cambios desde entonces: descárgala.' : ''}</div>`;
+  }
+
   function vistaMas() {
+    api('GET', '/respaldo/estado').then(c => {
+      const el = document.getElementById('estcopia');
+      if (el) el.innerHTML = estadoCopiaHtml(c);
+    }).catch(() => {});
     pintar(`
       <div class="lista">
         <a class="fila" href="#recetas">
-          <div><div class="principal">⚖️ Recetas y merma</div><div class="sec">Lo que lleva cada tamaño y su precio</div></div>
+          <div><div class="principal">⚖️ Recetas y ganancia</div><div class="sec">Lo que lleva cada tamaño, su precio y cuánto ganas</div></div>
           <div class="der">›</div></a>
         <a class="fila" href="#empaque">
           <div><div class="principal">🎁 Empaque por loción</div><div class="sec">Bolsa, logos, etiqueta, tarjeta…</div></div>
+          <div class="der">›</div></a>
+        <a class="fila" href="#clientes">
+          <div><div class="principal">👥 Clientes</div><div class="sec">Recargas y pagos pendientes por WhatsApp</div></div>
           <div class="der">›</div></a>
         <a class="fila" href="#avisos">
           <div><div class="principal">🔔 Recordatorios</div><div class="sec">Notificaciones en el celular: inventario, pendientes, seguridad…</div></div>
@@ -1804,8 +1967,9 @@
       </div>
 
       <h2>Copia de seguridad</h2>
-      <p class="ayuda">El servidor guarda una copia automática cada día (las últimas 14). Si quieres una en tu Drive o correo, descárgala:</p>
-      <div class="acciones"><a class="btn" href="/api/admin/respaldo" download>⬇️ Descargar copia</a></div>
+      <p class="ayuda">El servidor guarda una copia automática cada día (las últimas 14). Descarga una cada semana y guárdala en tu Drive o correo, por si el servidor falla.</p>
+      <div id="estcopia"></div>
+      <div class="acciones"><a class="btn" id="bajarcopia" href="/nk-system2/api/respaldo" download>⬇️ Descargar copia</a></div>
 
       <details class="mas-info">
         <summary>Cambiar contraseña</summary>

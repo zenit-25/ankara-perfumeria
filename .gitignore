@@ -47,5 +47,5 @@ Thumbs.db
 impresion/*.html
 
 # Panel privado: catálogo generado al compilar y datos locales
-/public/admin/catalogo.json
+/public/nk-system2/catalogo.json
 /data/

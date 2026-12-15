@@ -72,6 +72,12 @@ const qDisp = {
   borrar: db.prepare('DELETE FROM dispositivos WHERE id = ?'),
   borrarEndpoint: db.prepare('DELETE FROM dispositivos WHERE endpoint = ?'),
 };
+// Los celulares inscritos con la ruta vieja del panel (/admin) se quitan una sola vez:
+// sus notificaciones abrirían una dirección que ya no existe.
+if (getConfig.get('push_ruta')?.valor !== 'nk-system2') {
+  db.exec('DELETE FROM dispositivos');
+  setConfig.run('push_ruta', 'nk-system2');
+}
 const hayDispositivos = () => qDisp.todos.all().length > 0;
 const activo = tipo => hayDispositivos() && leer().activos.includes(tipo);
 
@@ -92,8 +98,8 @@ async function enviar(tipo, texto, clave = null) {
   const { ocultar } = leer();
   // Título neutro siempre. Con "ocultar", el detalle solo se ve dentro del panel.
   const mensaje = ocultar
-    ? { title: 'Recordatorio', body: 'Tienes un aviso nuevo.', url: '/admin/#avisos' }
-    : { title: 'Recordatorio', body: texto.slice(0, 400), url: '/admin/' + (DESTINO[tipo] || '#avisos') };
+    ? { title: 'Recordatorio', body: 'Tienes un aviso nuevo.', url: '/nk-system2/#avisos' }
+    : { title: 'Recordatorio', body: texto.slice(0, 400), url: '/nk-system2/' + (DESTINO[tipo] || '#avisos') };
   const destinos = qDisp.todos.all();
   const errores = [];
   let enviados = 0;

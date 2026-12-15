@@ -47,6 +47,15 @@ function fechaOpcional(v) {
   if (v === undefined || v === null || v === '') return null;
   return fecha(v);
 }
+/** Teléfono para WhatsApp: solo dígitos, con 57 si es un celular colombiano de 10 dígitos. */
+function telefono(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  let t = String(v).replace(/[^\d]/g, '');
+  if (t.length === 10 && t.startsWith('3')) t = '57' + t;
+  if (t.length < 8 || t.length > 15) throw new HttpError(400, 'Teléfono no válido. Escríbelo con 10 dígitos, ej. 3001234567.');
+  return t;
+}
+
 function tamano(v) {
   const n = Number(v);
   if (!TAMANOS.includes(n)) throw new HttpError(400, 'Tamaño no válido (30, 50 o 100 ml).');
@@ -62,7 +71,7 @@ const ahora = () => new Date().toISOString();
 let catalogo = [];
 for (const p of [
   path.resolve(__dirname, '..', process.env.STATIC_DIR || 'dist/perfumeria-landing/browser', 'admin', 'catalogo.json'),
-  path.resolve(__dirname, '..', 'public', 'admin', 'catalogo.json'),
+  path.resolve(__dirname, '..', 'public', 'nk-system2', 'catalogo.json'),
 ]) {
   try { catalogo = JSON.parse(fs.readFileSync(p, 'utf8')); break; } catch { /* siguiente */ }
 }
@@ -246,6 +255,21 @@ function resumenVentas() {
   return conteo;
 }
 
+// ---------- Copia semanal ----------
+// Se anota cuándo cambió algo en el panel y cuándo se descargó la última copia.
+const leerConfig = clave => db.prepare('SELECT valor FROM config WHERE clave = ?').get(clave)?.valor || null;
+const ponerConfig = (clave, valor) => db.prepare(
+  'INSERT INTO config (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor',
+).run(clave, valor);
+const marcarCambio = () => ponerConfig('ultimo_cambio', new Date().toISOString());
+function estadoCopia() {
+  const cambio = leerConfig('ultimo_cambio');
+  const descarga = leerConfig('ultima_descarga');
+  const pendiente = !!cambio && (!descarga || cambio > descarga);
+  const dias = descarga ? Math.floor((Date.now() - Date.parse(descarga)) / 86400000) : null;
+  return { ultima_descarga: descarga, dias, pendiente, recordar: pendiente && (dias === null || dias >= 7) };
+}
+
 // ---------- Rutas ----------
 const rutas = [];
 const ruta = (metodo, patron, handler, { publica = false } = {}) =>
@@ -254,6 +278,8 @@ const ruta = (metodo, patron, handler, { publica = false } = {}) =>
     handler: metodo === 'GET' || publica ? handler : async ctx => {
       const r = await handler(ctx);
       setImmediate(revisarInventario);
+      // Para el recordatorio semanal de la copia: se anota que hubo un cambio real en los datos.
+      if (!/^\/(avisos|logout|cambiar-password|clientes\/recordado)/.test(patron)) marcarCambio();
       return r;
     },
   });
@@ -332,10 +358,10 @@ ruta('POST', '/ventas', ({ body }) => {
       ? q.receta.get(t).precio
       : numero(body.precio, 'precio', { min: 0 });
     return Number(db.prepare(
-      `INSERT INTO ventas (fecha, esencia_id, tamano_ml, precio, cliente, nota, entrega) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO ventas (fecha, esencia_id, tamano_ml, precio, cliente, nota, entrega, telefono) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(fecha(body.fecha), esenciaId, t, precio,
       texto(body.cliente, 'cliente', { max: 120 }), texto(body.nota, 'nota', { max: 500 }),
-      fechaOpcional(body.entrega)).lastInsertRowid);
+      fechaOpcional(body.entrega), telefono(body.telefono)).lastInsertRowid);
   });
   return { venta: obtenerVenta(id) };
 });
@@ -371,6 +397,7 @@ ruta('PATCH', '/ventas/(\\d+)', ({ params, body }) => {
       cliente: body.cliente !== undefined ? texto(body.cliente, 'cliente', { max: 120 }) : venta.cliente,
       nota: body.nota !== undefined ? texto(body.nota, 'nota', { max: 500 }) : venta.nota,
       entrega: body.entrega !== undefined ? fechaOpcional(body.entrega) : venta.entrega,
+      telefono: body.telefono !== undefined ? telefono(body.telefono) : venta.telefono,
       esencia_id: venta.esencia_id,
       tamano_ml: venta.tamano_ml,
     };
@@ -384,7 +411,7 @@ ruta('PATCH', '/ventas/(\\d+)', ({ params, body }) => {
     }
     db.prepare(
       `UPDATE ventas SET fecha = :fecha, precio = :precio, cliente = :cliente, nota = :nota, entrega = :entrega,
-       esencia_id = :esencia_id, tamano_ml = :tamano_ml WHERE id = :id`,
+       telefono = :telefono, esencia_id = :esencia_id, tamano_ml = :tamano_ml WHERE id = :id`,
     ).run({ ...cambios, id: venta.id });
   });
   return { venta: obtenerVenta(venta.id) };
@@ -561,6 +588,137 @@ ruta('PUT', '/recetas', ({ body }) => {
     }
   });
   return { recetas: q.recetas.all() };
+});
+
+// ---------- Clientes ----------
+// Agrupa las ventas por cliente (por el nombre, sin importar mayúsculas ni tildes) y calcula
+// cada cuánto pide cada perfume, para recordarle la recarga, y lo que debe.
+const claveCliente = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const qVentasClientes = db.prepare(
+  `SELECT v.id, v.fecha, v.cliente, v.telefono, v.tamano_ml, v.precio, v.estado, v.pagada_en, v.entregada_en,
+          v.esencia_id, i.nombre AS esencia, i.codigo, i.casa
+   FROM ventas v JOIN insumos i ON i.id = v.esencia_id
+   WHERE v.cliente IS NOT NULL AND trim(v.cliente) != '' ORDER BY v.fecha, v.id`,
+);
+const qRecordado = db.prepare('SELECT fecha FROM recordatorios_cliente WHERE clave = ?');
+const qMarcarRecordado = db.prepare(
+  'INSERT INTO recordatorios_cliente (clave, fecha) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET fecha = excluded.fecha',
+);
+const sumarDias = (f, n) => new Date(Date.parse(f) + n * 86400000).toISOString().slice(0, 10);
+const AVISAR_ANTES = 5; // días antes de la fecha estimada de recarga
+const COBRO_CADA = 3; // no volver a sugerir el cobro antes de estos días
+
+function clientes() {
+  const dia = hoy();
+  const porCliente = new Map();
+  for (const v of qVentasClientes.all()) {
+    const k = claveCliente(v.cliente);
+    if (!porCliente.has(k)) porCliente.set(k, { clave: k, ventas: [] });
+    porCliente.get(k).ventas.push(v);
+  }
+  const lista = [];
+  const recargas = [];
+  const deben = [];
+  for (const c of porCliente.values()) {
+    const ultimaV = c.ventas[c.ventas.length - 1];
+    const telefonoC = [...c.ventas].reverse().find(v => v.telefono)?.telefono || null;
+    const info = {
+      clave: c.clave, nombre: ultimaV.cliente.trim(), telefono: telefonoC,
+      pedidos: c.ventas.length, total: c.ventas.reduce((s, v) => s + v.precio, 0), ultima: ultimaV.fecha,
+    };
+    // Recarga: perfumes que ha pedido 2 veces o más, en fechas distintas.
+    const porEsencia = new Map();
+    for (const v of c.ventas) {
+      if (!porEsencia.has(v.esencia_id)) porEsencia.set(v.esencia_id, []);
+      porEsencia.get(v.esencia_id).push(v);
+    }
+    info.frecuentes = [];
+    for (const vs of porEsencia.values()) {
+      const fechas = [...new Set(vs.map(v => v.fecha))].sort();
+      if (fechas.length < 2) continue;
+      const intervalos = fechas.slice(1).map((f, i) => (Date.parse(f) - Date.parse(fechas[i])) / 86400000);
+      const cada = Math.max(1, Math.round(intervalos.reduce((a, b) => a + b, 0) / intervalos.length));
+      const ult = vs[vs.length - 1];
+      const proxima = sumarDias(fechas[fechas.length - 1], cada);
+      const faltan = Math.round((Date.parse(proxima) - Date.parse(dia)) / 86400000);
+      const r = {
+        cliente: info.nombre, clave_cliente: c.clave, telefono: telefonoC,
+        esencia_id: ult.esencia_id, esencia: ult.esencia, codigo: ult.codigo, casa: ult.casa, tamano_ml: ult.tamano_ml,
+        veces: fechas.length, cada, ultima: fechas[fechas.length - 1], proxima, faltan,
+        pendiente: vs.some(v => v.estado === 'por_preparar'),
+        clave: `recarga|${c.clave}|${ult.esencia_id}|${fechas[fechas.length - 1]}`,
+      };
+      info.frecuentes.push(r);
+      if (faltan <= AVISAR_ANTES && !r.pendiente && !qRecordado.get(r.clave)) recargas.push(r);
+    }
+    // Deben: lociones entregadas y sin pagar.
+    const sinPagar = c.ventas.filter(v => v.estado === 'entregada' && !v.pagada_en);
+    if (sinPagar.length) {
+      const claveCobro = `cobro|${c.clave}`;
+      const ultimoCobro = qRecordado.get(claveCobro)?.fecha || null;
+      const desde = sinPagar.map(v => (v.entregada_en ? new Date(Date.parse(v.entregada_en) - 5 * 3600e3).toISOString().slice(0, 10) : v.fecha)).sort()[0];
+      deben.push({
+        cliente: info.nombre, clave_cliente: c.clave, telefono: telefonoC, clave: claveCobro,
+        total: sinPagar.reduce((s, v) => s + v.precio, 0),
+        dias: Math.round((Date.parse(dia) - Date.parse(desde)) / 86400000),
+        items: sinPagar.map(v => ({ id: v.id, esencia: v.esencia, codigo: v.codigo, tamano_ml: v.tamano_ml, precio: v.precio, fecha: v.fecha })),
+        recordado: ultimoCobro,
+        mostrar: !ultimoCobro || Math.round((Date.parse(dia) - Date.parse(ultimoCobro)) / 86400000) >= COBRO_CADA,
+      });
+    }
+    lista.push(info);
+  }
+  recargas.sort((a, b) => a.faltan - b.faltan);
+  deben.sort((a, b) => b.dias - a.dias);
+  lista.sort((a, b) => b.pedidos - a.pedidos || b.ultima.localeCompare(a.ultima));
+  const paraEscribir = recargas.length + deben.filter(x => x.mostrar).length;
+  return { recargas, deben, clientes: lista, paraEscribir, avisarAntes: AVISAR_ANTES };
+}
+
+ruta('GET', '/clientes', clientes);
+
+// Se marca al tocar el botón de WhatsApp, para que ese recordatorio no vuelva a salir.
+ruta('POST', '/clientes/recordado', ({ body }) => {
+  const clave = texto(body.clave, 'clave', { max: 300, requerido: true });
+  if (!/^(recarga|cobro)\|/.test(clave)) throw new HttpError(400, 'Recordatorio no válido.');
+  qMarcarRecordado.run(clave, hoy());
+  return { ok: true };
+});
+
+// ---------- Ganancia por tamaño ----------
+// Estimada: con la receta, el costo promedio de las esencias y el empaque.
+// Real: promedio de las ventas ya preparadas (su costo quedó guardado al prepararlas).
+ruta('GET', '/ganancias', () => {
+  const prom = db.prepare(`SELECT SUM(costo_unitario * cantidad) / NULLIF(SUM(cantidad), 0) AS ponderado, AVG(costo_unitario) AS simple
+    FROM insumos WHERE tipo = 'esencia' AND activo = 1 AND costo_unitario > 0`).get();
+  const costoEsencia = prom.ponderado > 0 ? prom.ponderado : prom.simple || 0;
+  const reales = db.prepare(`SELECT tamano_ml, COUNT(*) AS n, AVG(precio) AS precio, AVG(costo) AS costo
+    FROM ventas WHERE estado != 'por_preparar' AND costo > 0 GROUP BY tamano_ml`).all();
+  return {
+    costoEsencia: Math.round(costoEsencia * 100) / 100,
+    tamanos: q.recetas.all().map(rc => {
+      const pct = (rc.merma_pct || 0) / 100;
+      const partes = [];
+      const sumar = (nombre, cantidadUsada, costoUnit) => partes.push({ nombre, costo: Math.round(cantidadUsada * (costoUnit || 0)) });
+      sumar('Esencia', rc.esencia * (1 + pct), costoEsencia);
+      for (const tipo of TIPOS_BASICOS) {
+        const b = q.basico.get(tipo);
+        if (b && rc[tipo] > 0) sumar(b.nombre, rc[tipo] * (1 + pct) + (tipo === 'alcohol' ? rc.merma_alcohol || 0 : 0), b.costo_unitario);
+      }
+      const fr = q.frasco.get(rc.tamano_ml);
+      if (fr) sumar(fr.nombre, 1, fr.costo_unitario);
+      const emp = costoEmpaque(rc.tamano_ml);
+      partes.push({ nombre: 'Empaque', costo: emp.total });
+      const costo = partes.reduce((a, p) => a + p.costo, 0);
+      const real = reales.find(x => x.tamano_ml === rc.tamano_ml);
+      return {
+        tamano_ml: rc.tamano_ml, precio: rc.precio, costo, ganancia: rc.precio - costo,
+        margen: rc.precio > 0 ? Math.round(((rc.precio - costo) / rc.precio) * 100) : 0,
+        partes, incompleto: partes.some(p => !p.costo),
+        real: real ? { n: real.n, precio: Math.round(real.precio), costo: Math.round(real.costo), ganancia: Math.round(real.precio - real.costo) } : null,
+      };
+    }),
+  };
 });
 
 // Empaque por loción
@@ -986,7 +1144,7 @@ ruta('GET', '/finanzas', ({ url }) => {
     ...compras.map(c => ({
       clase: 'compra', seccion: seccionCompra(c.tipo_insumo), id: c.id, fecha: c.fecha, monto: c.monto, entra: false,
       categoria: NOMBRE_TIPO[c.tipo_insumo] || 'Insumos',
-      cantidad: c.cantidad, unidad: c.unidad, proveedor: c.proveedor,
+      cantidad: c.cantidad, unidad: c.unidad, proveedor: c.proveedor, insumo_id: c.insumo_id,
       titulo: `Compra: ${nombre(c)}`,
       detalle: [`${Math.round(c.cantidad * 1000) / 1000} ${c.unidad}`, c.proveedor].filter(Boolean).join(' · '),
     })),
@@ -1158,8 +1316,18 @@ async function avisosDelDia(dia) {
       lista('⏰ Para hoy o atrasadas:', aq.atrasadas.all({ dia }).map(v => `${nombreVenta(v)}${v.entrega < dia ? ` · atrasada ${diasDesde(v.entrega, dia)} d` : ' · hoy'}`)),
       lista('📋 Por preparar sin fecha:', aq.sinFecha.all({ dia }).map(v => `${nombreVenta(v)} · hace ${diasDesde(v.fecha, dia)} días`)),
       lista('💳 Por cobrar:', aq.porCobrar.all({ dia }).map(v => `${nombreVenta(v)} · ${fmtPesos(v.precio)} · hace ${diasDesde(new Date(Date.parse(v.entregada_en || v.preparada_en) - 5 * 3600e3).toISOString(), dia)} días`)),
+      lista('🔁 Recordar recarga:', clientes().recargas.map(x => `${x.cliente} · ${x.codigo ? x.codigo + ' ' : ''}${x.esencia}${x.faltan < 0 ? ` · hace ${-x.faltan} d` : x.faltan === 0 ? ' · hoy' : ` · en ${x.faltan} d`}`)),
     ].filter(Boolean);
     if (partes.length) await avisos.enviar('diario', `📋 Pendientes\n\n${partes.join('\n\n')}`, dia);
+  }
+  // Copia semanal: solo si hubo cambios desde la última descarga, y como máximo una vez por semana.
+  const copia = estadoCopia();
+  const ultimoAviso = leerConfig('aviso_copia');
+  if (copia.recordar && avisos.activo('respaldo') && (!ultimoAviso || diasDesde(ultimoAviso, dia) >= 7)) {
+    const errores = await avisos.enviar('respaldo', copia.dias === null
+      ? '💾 Descarga la copia de seguridad del panel (Más → Descargar copia) y guárdala fuera del servidor.'
+      : `💾 Hace ${copia.dias} días que no descargas la copia y hubo cambios. Descárgala en Más → Descargar copia.`, `copia-${dia}`);
+    if (!errores.length) ponerConfig('aviso_copia', dia);
   }
   if (dia.endsWith('-01') && avisos.activo('quietas')) {
     const q2 = aq.quietas.all({ dia });
@@ -1216,7 +1384,9 @@ ruta('POST', '/avisos/prueba', async () => {
 });
 
 // Copia de seguridad: descarga la base de datos completa.
+ruta('GET', '/respaldo/estado', estadoCopia);
 ruta('GET', '/respaldo', ({ res }) => {
+  ponerConfig('ultima_descarga', new Date().toISOString());
   const tmp = path.join(os.tmpdir(), `ankara-respaldo-${Date.now()}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   const nombre = `ankara-respaldo-${hoy()}.db`;

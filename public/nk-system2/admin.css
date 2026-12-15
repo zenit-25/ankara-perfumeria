@@ -383,3 +383,10 @@ details.mas-info[open] > summary { color: var(--oro-claro); margin-bottom: 4px; 
 .aviso-op input { width: 22px; height: 22px; flex: none; accent-color: var(--oro); }
 .pasos { padding-left: 20px; line-height: 1.6; }
 .estado-push { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radio); border: 1px solid rgba(92, 191, 122, .5); background: rgba(92, 191, 122, .08); color: var(--verde); font-weight: 600; }
+/* Clientes y WhatsApp */
+.etiqueta.amarillo { color: #e8b85c; border-color: rgba(232, 184, 92, .5); }
+.tarjeta.cliente { display: flex; flex-direction: column; gap: 6px; }
+.tarjeta.cliente .linea { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tarjeta.cliente .etiqueta { white-space: nowrap; }
+.btn.wa { display: block; text-align: center; margin-top: 6px; background: #1f8f4e; border-color: #1f8f4e; color: #fff; text-decoration: none; }
+.btn.wa:active { background: #187a42; }

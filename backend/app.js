@@ -1,4 +1,4 @@
-// Servidor de Ankara: sirve la web (build de Angular) y la API del panel privado (/api/admin).
+// Servidor de Ankara: sirve la web (build de Angular) y el panel privado con su API.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,6 +9,11 @@ const { DB_FILE } = require('./db');
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 const ROOT = path.resolve(__dirname, '..', process.env.STATIC_DIR || 'dist/perfumeria-landing/browser');
 // El panel solo responde en estos dominios (con HTTPS), nunca en la dirección http:puerto.
+// Ruta del panel privado. No aparece en la web pública, ni en robots.txt ni en el sitemap.
+const PANEL = '/' + (process.env.PANEL_RUTA || 'nk-system2').replace(/^\/+|\/+$/g, '');
+const API = PANEL + '/api';
+// Rutas viejas del panel: se responden igual que una página que no existe.
+const RUTAS_VIEJAS = ['/admin', '/api/admin'];
 const HOSTS_ADMIN = (process.env.ADMIN_HOSTS || 'ankaraperfumes.shop,www.ankaraperfumes.shop,localhost,127.0.0.1')
   .split(',').map(h => h.trim().toLowerCase()).filter(Boolean);
 
@@ -82,10 +87,10 @@ function leerCuerpo(req) {
 async function api(req, res, url) {
   const host = hostDe(req);
   if (!HOSTS_ADMIN.includes(host)) {
-    return enviarJSON(res, 404, { error: 'El panel solo funciona en https://ankaraperfumes.shop/admin' });
+    return enviarJSON(res, 404, { error: 'No encontrado.' });
   }
   const segura = !esLocal(host);
-  const subruta = url.pathname.slice('/api/admin'.length) || '/';
+  const subruta = url.pathname.slice(API.length) || '/';
   const ruta = rutas.find(r => r.metodo === req.method && r.patron.test(subruta));
   if (!ruta) return enviarJSON(res, 404, { error: 'No encontrado.' });
 
@@ -105,7 +110,7 @@ async function api(req, res, url) {
 function enviarArchivo(res, file, extraHeaders = {}) {
   const ext = path.extname(file).toLowerCase();
   // Los archivos con hash de Angular se cachean; HTML y el panel no.
-  const cache = ext === '.html' || file.includes(`${path.sep}admin${path.sep}`) ? 'no-cache' : 'public, max-age=604800';
+  const cache = ext === '.html' || file.includes(`${path.sep}${PANEL.slice(1)}${path.sep}`) ? 'no-cache' : 'public, max-age=604800';
   res.writeHead(200, { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': cache, ...extraHeaders });
   fs.createReadStream(file).pipe(res);
 }
@@ -125,12 +130,20 @@ function estatico(req, res, url) {
     res.writeHead(400).end('Bad request');
     return;
   }
-  // "/admin" → "/admin/" para que el panel y sus notificaciones queden en la misma carpeta.
-  if (urlPath === '/admin') {
-    res.writeHead(301, { Location: '/admin/' + url.search, ...CABECERAS_ADMIN }).end();
+  // Las rutas viejas se tratan como cualquier página inexistente (sin pistas del panel).
+  if (RUTAS_VIEJAS.some(p => urlPath === p || urlPath.startsWith(p + '/'))) {
+    if (path.extname(urlPath)) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    return enviarArchivo(res, path.join(ROOT, 'index.html'));
+  }
+  // "/nk-system2" → "/nk-system2/" para que el panel y sus notificaciones queden en la misma carpeta.
+  if (urlPath === PANEL) {
+    res.writeHead(301, { Location: PANEL + '/' + url.search, ...CABECERAS_ADMIN }).end();
     return;
   }
-  const esAdmin = urlPath.startsWith('/admin/');
+  const esAdmin = urlPath.startsWith(PANEL + '/');
   const extra = esAdmin ? CABECERAS_ADMIN : {};
   const file = path.join(ROOT, urlPath);
   if (!file.startsWith(ROOT)) {
@@ -160,7 +173,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(400).end('Bad request');
     return;
   }
-  if (url.pathname === '/api/admin' || url.pathname.startsWith('/api/admin/')) {
+  if (url.pathname === API || url.pathname.startsWith(API + '/')) {
     try {
       await api(req, res, url);
     } catch (e) {
@@ -183,7 +196,7 @@ server.listen(PORT, '0.0.0.0', () => {
   if (codigo) {
     console.log('==========================================================');
     console.log(`  PANEL SIN CONFIGURAR. Código para crear tu contraseña: ${codigo}`);
-    console.log('  Entra a https://ankaraperfumes.shop/admin y escríbelo.');
+    console.log(`  Entra a https://ankaraperfumes.shop${PANEL}/ y escríbelo.`);
     console.log('==========================================================');
   }
 });

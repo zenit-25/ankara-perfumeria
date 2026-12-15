@@ -1,4 +1,4 @@
-// Genera public/admin/catalogo.json (código, nombre y casa de cada fragancia) a partir
+// Genera public/nk-system2/catalogo.json (código, nombre y casa de cada fragancia) a partir
 // de src/app/data/perfumes.ts, para buscar esencias en el panel privado.
 // Se ejecuta antes de compilar: node scripts/generar-catalogo.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -26,7 +26,7 @@ const catalogo = bloque
   .map(obj => ({ codigo: leer(obj, 'codigo'), nombre: leer(obj, 'nombre'), casa: leer(obj, 'casa') }))
   .filter(f => f.nombre);
 
-const destino = join(raiz, 'public/admin/catalogo.json');
+const destino = join(raiz, 'public/nk-system2/catalogo.json');
 mkdirSync(dirname(destino), { recursive: true });
 writeFileSync(destino, JSON.stringify(catalogo));
-console.log(`Catálogo del panel: ${catalogo.length} fragancias → public/admin/catalogo.json`);
+console.log(`Catálogo del panel: ${catalogo.length} fragancias → public/nk-system2/catalogo.json`);

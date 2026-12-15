@@ -44,7 +44,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M24',
     casa: 'Moschino',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55858.jpg',
+    imagen: 'img/perfumes/55858.jpg',
     acordes: ['rosas', 'florales', 'amaderado', 'almizclado', 'especiado suave', 'fresco especiado', 'ámbar', 'aromático'],
     notas: {
       salida: ['pimienta rosa', 'pera', 'nuez moscada de Indonesia', 'elemí', 'bergamota'],
@@ -57,7 +57,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M77',
     casa: 'Versace',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.52180.jpg',
+    imagen: 'img/perfumes/52180.jpg',
     acordes: ['cítrico', 'fresco especiado', 'avainillado', 'aromático', 'amaderado', 'cálido especiado', 'dulce', 'atalcado'],
     notas: {
       salida: ['mandarina', 'pimienta de Madagascar', 'limón (lima ácida)', 'Chinotto', 'romero'],
@@ -70,7 +70,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M97',
     casa: 'Valentino',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55963.jpg',
+    imagen: 'img/perfumes/55963.jpg',
     acordes: ['mineral', 'amaderado', 'ozónico', 'aromático', 'acuático', 'salado', 'herbal', 'fresco especiado'],
     notas: {
       salida: ['Notas minerales', 'hojas de violeta', 'sal'],
@@ -84,7 +84,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Más vendido',
     casa: 'Dior',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.31861.jpg',
+    imagen: 'img/perfumes/31861.jpg',
     acordes: ['fresco especiado', 'ámbar', 'cítrico', 'aromático', 'almizclado', 'amaderado', 'lavanda', 'herbal'],
     notas: {
       salida: ['bergamota de Calabria', 'pimienta'],
@@ -97,7 +97,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M37',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.68226.jpg',
+    imagen: 'img/perfumes/68226.jpg',
     acordes: ['cítrico', 'avainillado', 'lavanda', 'terrosos', 'aromático', 'amaderado', 'ahumado', 'afrutados'],
     notas: {
       salida: ['lavanda', 'Ralladura de limón', 'limón de Amalfi (lima de Amalfi)'],
@@ -111,7 +111,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Nuevo',
     casa: 'Armaf',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.83132.jpg',
+    imagen: 'img/perfumes/83132.jpg',
     acordes: ['cítrico', 'caramelo', 'dulce', 'ámbar', 'aromático', 'avainillado', 'amaderado'],
     notas: {
       salida: ['mandarina', 'naranja', 'azafrán', 'salvia'],
@@ -124,7 +124,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M70',
     casa: 'Chanel',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.9099.jpg',
+    imagen: 'img/perfumes/9099.jpg',
     acordes: ['cítrico', 'amaderado', 'fresco especiado', 'aromático', 'ámbar', 'ahumado', 'balsámico', 'cálido especiado'],
     notas: {
       salida: ['toronja (pomelo)', 'limón (lima ácida)', 'menta', 'pimienta rosa'],
@@ -138,7 +138,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Más vendido',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.3747.jpg',
+    imagen: 'img/perfumes/3747.jpg',
     acordes: ['cálido especiado', 'canela', 'cítrico', 'ámbar', 'amaderado', 'cuero', 'rosas', 'animálico'],
     notas: {
       salida: ['mandarina roja', 'toronja (pomelo)', 'menta'],
@@ -151,7 +151,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M14',
     casa: 'Jean Paul Gaultier',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.430.jpg',
+    imagen: 'img/perfumes/430.jpg',
     acordes: ['aromático', 'avainillado', 'fresco especiado', 'lavanda', 'cálido especiado', 'verde', 'atalcado', 'dulce'],
     notas: {
       salida: ['lavanda', 'menta', 'cardamomo', 'bergamota', 'abrótano'],
@@ -166,7 +166,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Nuevo',
     casa: 'AHLI',
     categoria: 'Unisex',
-    imagen: 'https://cdn.shopify.com/s/files/1/0847/7553/4899/files/ahli_karpos.png?v=1785460361&width=500',
+    imagen: 'img/perfumes/ahli_karpos.png',
     acordes: ['afrutados', 'tropical', 'dulce', 'cálido especiado', 'amaderado', 'cítrico', 'almizclado'],
   },
   {
@@ -174,7 +174,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M79',
     casa: 'Calvin Klein',
     categoria: 'Unisex',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.276.jpg',
+    imagen: 'img/perfumes/276.jpg',
     acordes: ['cítrico', 'verde', 'atalcado', 'amaderado', 'floral blanco', 'fresco', 'aromático', 'fresco especiado'],
     notas: {
       salida: ['limón (lima ácida)', 'notas verdes', 'bergamota', 'mandarina', 'piña', 'cardamomo', 'papaya'],
@@ -187,7 +187,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F11',
     casa: 'Ralph Lauren',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.826.jpg',
+    imagen: 'img/perfumes/826.jpg',
     acordes: ['florales', 'afrutados', 'cítrico', 'fresco', 'verde'],
     notas: {
       salida: ['hojas del manzano', 'mandarina italiana', 'osmanto japonés (olivo oloroso japonés)'],
@@ -200,7 +200,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F19',
     casa: 'Moschino',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.51589.jpg',
+    imagen: 'img/perfumes/51589.jpg',
     acordes: ['afrutados', 'florales', 'fresco', 'cítrico', 'almizclado', 'dulce', 'atalcado', 'verde'],
     notas: {
       salida: ['manzana', 'mandarina', 'magnolia'],
@@ -214,7 +214,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Más vendido',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.95752.jpg',
+    imagen: 'img/perfumes/95752.jpg',
     acordes: ['avainillado', 'afrutados', 'atalcado', 'cítrico', 'floral blanco', 'aromático', 'amaderado', 'especiado suave'],
     notas: {
       salida: ['grosellas negras', 'Mandarina verde'],
@@ -228,7 +228,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Más vendido',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.39681.jpg',
+    imagen: 'img/perfumes/39681.jpg',
     acordes: ['dulce', 'floral blanco', 'avainillado', 'cálido especiado', 'ámbar', 'cacao', 'amaderado', 'nardos'],
     notas: {
       salida: ['almendra', 'café', 'bergamota', 'limón (lima ácida)'],
@@ -241,7 +241,7 @@ export const FRAGANCIAS: Fragancia[] = [
     etiqueta: 'Nuevo',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.78576.jpg',
+    imagen: 'img/perfumes/78576.jpg',
     acordes: ['florales', 'avainillado', 'fresco', 'cítrico', 'dulce', 'floral amarillo', 'rosas', 'almendrado'],
     notas: {
       salida: ['bergamota', 'almendra amarga'],
@@ -254,7 +254,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F66',
     casa: 'Ariana Grande',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.56741.jpg',
+    imagen: 'img/perfumes/56741.jpg',
     acordes: ['dulce', 'coco', 'afrutados', 'avainillado', 'rosas', 'almendrado'],
     notas: {
       salida: ['frambuesa', 'pera'],
@@ -267,7 +267,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F16',
     casa: 'Lancôme',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.14982.jpg',
+    imagen: 'img/perfumes/14982.jpg',
     acordes: ['dulce', 'avainillado', 'afrutados', 'pachulí', 'amaderado', 'floral blanco', 'atalcado', 'iris'],
     notas: {
       salida: ['grosellas negras', 'pera'],
@@ -279,7 +279,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Libre',
     casa: 'Yves Saint Laurent',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.56077.jpg',
+    imagen: 'img/perfumes/56077.jpg',
     acordes: ['floral blanco', 'cítrico', 'lavanda', 'avainillado', 'aromático', 'dulce', 'atalcado', 'animálico'],
     notas: {
       salida: ['lavanda', 'mandarina', 'grosellas negras', 'petit grain'],
@@ -291,7 +291,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Black Opium',
     casa: 'Yves Saint Laurent',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.25324.jpg',
+    imagen: 'img/perfumes/25324.jpg',
     acordes: ['avainillado', 'café', 'dulce', 'floral blanco', 'cálido especiado', 'especiado suave', 'amaderado', 'afrutados'],
     notas: {
       salida: ['pera', 'pimienta rosa', 'flor de azahar del naranjo'],
@@ -304,7 +304,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F39',
     casa: 'Ariana Grande',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.50384.jpg',
+    imagen: 'img/perfumes/50384.jpg',
     acordes: ['dulce', 'lactónico', 'avainillado', 'coco', 'almizclado'],
     notas: {
       salida: ['lavanda', 'pera', 'bergamota'],
@@ -317,7 +317,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M36',
     casa: 'Versace',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.16657.jpg',
+    imagen: 'img/perfumes/16657.jpg',
     acordes: ['avainillado', 'aromático', 'verde', 'fresco especiado', 'ámbar', 'cítrico', 'afrutados', 'amaderado'],
     notas: {
       salida: ['menta', 'manzana verde', 'limón (lima ácida)'],
@@ -330,7 +330,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M01',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.18471.jpg',
+    imagen: 'img/perfumes/18471.jpg',
     acordes: ['cítrico', 'marino', 'aromático', 'fresco especiado', 'amaderado', 'salado', 'ámbar', 'floral blanco'],
     notas: {
       salida: ['notas marinas', 'toronja (pomelo)', 'mandarina'],
@@ -343,7 +343,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M74',
     casa: 'Giorgio Armani',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.29727.jpg',
+    imagen: 'img/perfumes/29727.jpg',
     acordes: ['aromático', 'marino', 'fresco especiado', 'ámbar', 'amaderado', 'ahumado', 'cálido especiado', 'cítrico'],
     notas: {
       salida: ['notas marinas', 'bergamota'],
@@ -355,7 +355,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Stronger With You Intensely',
     casa: 'Giorgio Armani',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.52802.jpg',
+    imagen: 'img/perfumes/52802.jpg',
     acordes: ['avainillado', 'dulce', 'ámbar', 'canela', 'cálido especiado', 'atalcado', 'aromático', 'especiado suave'],
     notas: {
       salida: ['pimienta rosa', 'enebro', 'violeta'],
@@ -368,7 +368,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M66',
     casa: 'Jean Paul Gaultier',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.30947.jpg',
+    imagen: 'img/perfumes/30947.jpg',
     acordes: ['avainillado', 'afrutados', 'aromático', 'dulce', 'canela', 'cálido especiado', 'fresco especiado', 'lavanda'],
     notas: {
       salida: ['pera', 'lavanda', 'menta', 'bergamota', 'limón (lima ácida)'],
@@ -381,7 +381,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M109',
     casa: 'Jean Paul Gaultier',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55785.jpg',
+    imagen: 'img/perfumes/55785.jpg',
     acordes: ['coco', 'avainillado', 'dulce', 'cítrico', 'lactónico', 'aromático', 'ámbar', 'tropical'],
     notas: {
       salida: ['bergamota'],
@@ -394,7 +394,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M110',
     casa: 'Yves Saint Laurent',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.50757.jpg',
+    imagen: 'img/perfumes/50757.jpg',
     acordes: ['aromático', 'fresco especiado', 'amaderado', 'afrutados', 'fresco', 'ámbar', 'cítrico', 'herbal'],
     notas: {
       salida: ['manzana', 'jengibre', 'bergamota'],
@@ -407,7 +407,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M40',
     casa: 'Armaf',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.34696.jpg',
+    imagen: 'img/perfumes/34696.jpg',
     acordes: ['cítrico', 'afrutados', 'cuero', 'ahumado', 'amaderado', 'aromático', 'dulce', 'fresco'],
     notas: {
       salida: ['limón (lima ácida)', 'piña', 'bergamota', 'grosellas negras', 'manzana'],
@@ -420,7 +420,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M62',
     casa: 'Lattafa',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.72821.jpg',
+    imagen: 'img/perfumes/72821.jpg',
     acordes: ['ámbar', 'fresco especiado', 'amaderado', 'cálido especiado', 'avainillado', 'dulce', 'tabaco', 'atalcado'],
     notas: {
       salida: ['pimienta negra', 'tabaco', 'piña'],
@@ -432,7 +432,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Hawas for Him',
     casa: 'Rasasi',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.46890.jpg',
+    imagen: 'img/perfumes/46890.jpg',
     acordes: ['afrutados', 'cítrico', 'acuático', 'fresco', 'cálido especiado', 'dulce', 'ámbar', 'almizclado'],
     notas: {
       salida: ['manzana', 'bergamota', 'limón (lima ácida)', 'canela'],
@@ -444,7 +444,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Hawas Ice',
     casa: 'Rasasi',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.89050.jpg',
+    imagen: 'img/perfumes/89050.jpg',
     acordes: ['afrutados', 'cítrico', 'dulce', 'fresco', 'aromático', 'almizclado', 'atalcado', 'fresco especiado'],
     notas: {
       salida: ['manzana', 'limón italiano (lima italiana)', 'bergamota de Sicilia', 'anís estrellado'],
@@ -457,7 +457,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M10',
     casa: 'Carolina Herrera',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.12865.jpg',
+    imagen: 'img/perfumes/12865.jpg',
     acordes: ['fresco especiado', 'aromático', 'vodka', 'amaderado', 'verde', 'tropical', 'cítrico', 'afrutados'],
     notas: {
       salida: ['maracuyá (fruta de la pasión)', 'lima (limón verde)', 'pimienta', 'jengibre', 'Limón Caviar'],
@@ -470,7 +470,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M49',
     casa: 'Carolina Herrera',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.46093.jpg',
+    imagen: 'img/perfumes/46093.jpg',
     acordes: ['aromático', 'avainillado', 'especiado suave', 'lavanda', 'anís', 'almizclado', 'atalcado', 'amargo'],
     notas: {
       salida: ['absenta', 'anís', 'hinojo'],
@@ -483,7 +483,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M25',
     casa: 'Carolina Herrera',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55449.jpg',
+    imagen: 'img/perfumes/55449.jpg',
     acordes: ['cálido especiado', 'fresco especiado', 'cacao', 'aromático', 'avainillado', 'dulce', 'cítrico', 'amaderado'],
     notas: {
       salida: ['pimienta blanca', 'bergamota', 'pimienta rosa'],
@@ -496,7 +496,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M28',
     casa: 'Perry Ellis',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1904.jpg',
+    imagen: 'img/perfumes/1904.jpg',
     acordes: ['aromático', 'amaderado', 'fresco especiado', 'cítrico', 'lavanda'],
     notas: {
       salida: ['bayas de enebro', 'limón (lima ácida)', 'bergamota'],
@@ -509,7 +509,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F14',
     casa: 'Perry Ellis',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1901.jpg',
+    imagen: 'img/perfumes/1901.jpg',
     acordes: ['floral blanco', 'florales', 'fresco', 'acuático', 'afrutados', 'aromático', 'especiado suave', 'almizclado'],
     notas: {
       salida: ['melón', 'azucena', 'osmanto (olivo oloroso)', 'naranja tangerina', 'rosa'],
@@ -522,7 +522,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F04',
     casa: 'Rabanne',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.31666.jpg',
+    imagen: 'img/perfumes/31666.jpg',
     acordes: ['avainillado', 'salado', 'floral blanco', 'amaderado', 'ámbar', 'atalcado', 'cítrico', 'balsámico'],
     notas: {
       salida: ['jazmín de agua', 'mandarina verde', 'flor de jengibre'],
@@ -535,7 +535,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F42',
     casa: 'Rabanne',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.9045.jpg',
+    imagen: 'img/perfumes/9045.jpg',
     acordes: ['floral blanco', 'dulce', 'amielado', 'cítrico', 'afrutados', 'florales', 'pachulí', 'animálico'],
     notas: {
       salida: ['frambuesa', 'neroli', 'limón de Amalfi (lima de Amalfi)'],
@@ -548,7 +548,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F93',
     casa: 'Jean Paul Gaultier',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.45651.jpg',
+    imagen: 'img/perfumes/45651.jpg',
     acordes: ['amielado', 'dulce', 'floral blanco', 'cítrico', 'caramelo', 'animálico', 'cera de abeja', 'pachulí'],
     notas: {
       salida: ['naranja sanguina', 'mandarina'],
@@ -560,7 +560,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Sì',
     casa: 'Giorgio Armani',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.18453.jpg',
+    imagen: 'img/perfumes/18453.jpg',
     acordes: ['amaderado', 'avainillado', 'aromático', 'especiado suave', 'afrutados', 'verde', 'florales', 'rosas'],
     notas: {
       salida: ['casis (grosellero negro)'],
@@ -572,7 +572,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'My Way',
     casa: 'Giorgio Armani',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.62036.jpg',
+    imagen: 'img/perfumes/62036.jpg',
     acordes: ['floral blanco', 'nardos', 'cítrico', 'animálico', 'avainillado'],
     notas: {
       salida: ['flor de azahar del naranjo', 'bergamota'],
@@ -585,7 +585,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F12',
     casa: 'Dior',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.210.jpg',
+    imagen: 'img/perfumes/210.jpg',
     acordes: ['floral blanco', 'florales', 'afrutados', 'dulce', 'fresco', 'acuático', 'cítrico', 'atalcado'],
     notas: {
       salida: ['pera', 'melón', 'magnolia', 'durazno (melocotón)', 'mandarina', 'bergamota'],
@@ -598,7 +598,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F55',
     casa: 'Chanel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.611.jpg',
+    imagen: 'img/perfumes/611.jpg',
     acordes: ['cítrico', 'amaderado', 'pachulí', 'dulce', 'floral blanco', 'rosas', 'terrosos', 'avainillado'],
     notas: {
       salida: ['naranja', 'mandarina', 'bergamota', 'flor de azahar del naranjo'],
@@ -611,7 +611,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F10',
     casa: 'Dolce & Gabbana',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.485.jpg',
+    imagen: 'img/perfumes/485.jpg',
     acordes: ['cítrico', 'amaderado', 'fresco', 'afrutados', 'aromático', 'almizclado', 'atalcado', 'verde'],
     notas: {
       salida: ['limón siciliano (lima siciliana)', 'manzana', 'cedro', 'campanilla'],
@@ -624,7 +624,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F53',
     casa: 'Lancôme',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55795.jpg',
+    imagen: 'img/perfumes/55795.jpg',
     acordes: ['rosas', 'almizclado', 'afrutados', 'dulce', 'floral blanco', 'atalcado', 'florales', 'cítrico'],
     notas: {
       salida: ['pera', 'bergamota', 'pimienta rosa'],
@@ -637,7 +637,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F05',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.22857.jpg',
+    imagen: 'img/perfumes/22857.jpg',
     acordes: ['florales', 'almizclado', 'afrutados', 'amaderado', 'atalcado', 'rosas'],
     notas: {
       salida: ['Champagne Rosé', 'pimienta rosa'],
@@ -649,7 +649,7 @@ export const FRAGANCIAS: Fragancia[] = [
     nombre: 'Very Good Girl',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.65560.jpg',
+    imagen: 'img/perfumes/65560.jpg',
     acordes: ['afrutados', 'rosas', 'fresco', 'avainillado', 'tropical', 'especiado suave', 'dulce', 'amargo'],
     notas: {
       salida: ['lichi', 'grosella roja'],
@@ -662,7 +662,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F84',
     casa: 'Versace',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.632.jpg',
+    imagen: 'img/perfumes/632.jpg',
     acordes: ['florales', 'fresco', 'cítrico', 'amaderado', 'rosas', 'fresco especiado', 'acuático'],
     notas: {
       salida: ['yuzu', 'granada', 'Hielo'],
@@ -675,7 +675,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F58',
     casa: 'Valentino',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.55805.jpg',
+    imagen: 'img/perfumes/55805.jpg',
     acordes: ['amaderado', 'avainillado', 'afrutados', 'floral blanco', 'especiado suave', 'atalcado', 'florales', 'almizclado'],
     notas: {
       salida: ['grosellas negras', 'pimienta rosa', 'bergamota'],
@@ -688,7 +688,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M15',
     casa: 'Lacoste',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.11043.jpg',
+    imagen: 'img/perfumes/11043.jpg',
     acordes: ['amaderado', 'aromático', 'cítrico', 'floral amarillo', 'nardos', 'fresco especiado', 'floral blanco', 'cuero'],
     notas: {
       salida: ['toronja (pomelo)', 'romero', 'cardamomo'],
@@ -701,7 +701,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M02',
     casa: 'Lacoste',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.787.jpg',
+    imagen: 'img/perfumes/787.jpg',
     acordes: ['aromático', 'cítrico', 'fresco especiado', 'verde', 'amaderado', 'afrutados', 'cálido especiado', 'especiado suave'],
     notas: {
       salida: ['bergamota', 'casia', 'hojas de tomatera', 'naranja tangerina'],
@@ -714,7 +714,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M58',
     casa: 'Ralph Lauren',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1198.jpg',
+    imagen: 'img/perfumes/1198.jpg',
     acordes: ['ozónico', 'acuático', 'aromático', 'fresco especiado', 'verde', 'almizclado', 'herbal', 'fresco'],
     notas: {
       salida: ['pepino', 'melón', 'mandarina'],
@@ -727,7 +727,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M03',
     casa: 'Cristiano Ronaldo',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.46587.jpg',
+    imagen: 'img/perfumes/46587.jpg',
     acordes: ['atalcado', 'cálido especiado', 'amaderado', 'aromático', 'lavanda', 'avainillado', 'almizclado', 'fresco especiado'],
     notas: {
       salida: ['lavanda', 'cardamomo', 'bergamota', 'abrótano'],
@@ -740,7 +740,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M60',
     casa: 'Lattafa',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.75805.jpg',
+    imagen: 'img/perfumes/75805.jpg',
     acordes: ['dulce', 'cálido especiado', 'avainillado', 'ámbar', 'canela', 'amaderado', 'fresco especiado', 'afrutados'],
     notas: {
       salida: ['canela', 'nuez moscada', 'bergamota'],
@@ -753,7 +753,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M55',
     casa: 'Afnan',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.65414.jpg',
+    imagen: 'img/perfumes/65414.jpg',
     acordes: ['avainillado', 'ámbar', 'cálido especiado', 'afrutados', 'canela', 'dulce', 'lavanda', 'aromático'],
     notas: {
       salida: ['manzana', 'canela', 'lavanda silvestre', 'bergamota'],
@@ -766,7 +766,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M78',
     casa: 'Dior',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.68415.jpg',
+    imagen: 'img/perfumes/68415.jpg',
     acordes: ['cálido especiado', 'fresco especiado', 'amaderado', 'aromático', 'lavanda', 'especiado suave', 'canela', 'ámbar'],
     notas: {
       salida: ['nuez moscada', 'canela', 'cardamomo', 'toronja (pomelo)'],
@@ -779,7 +779,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M71',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.71708.jpg',
+    imagen: 'img/perfumes/71708.jpg',
     acordes: ['avainillado', 'afrutados', 'rosas', 'dulce', 'amaderado', 'verde', 'atalcado', 'balsámico'],
     notas: {
       salida: ['manzana', 'Davana'],
@@ -792,7 +792,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M63',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.65177.jpg',
+    imagen: 'img/perfumes/65177.jpg',
     acordes: ['avainillado', 'ámbar', 'dulce', 'aromático', 'especiado suave', 'lavanda', 'atalcado', 'fresco especiado'],
     notas: {
       salida: ['pimienta rosa', 'limón (lima ácida)'],
@@ -805,7 +805,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M33',
     casa: 'Giorgio Armani',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.410.jpg',
+    imagen: 'img/perfumes/410.jpg',
     acordes: ['cítrico', 'aromático', 'marino', 'fresco especiado', 'florales', 'amaderado', 'fresco'],
     notas: {
       salida: ['lima (limón verde)', 'limón (lima ácida)', 'bergamota', 'jazmín', 'naranja', 'mandarina', 'neroli'],
@@ -818,7 +818,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M107',
     casa: 'Giorgio Armani',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.45258.jpg',
+    imagen: 'img/perfumes/45258.jpg',
     acordes: ['avainillado', 'dulce', 'balsámico', 'nueces', 'aromático', 'lavanda', 'atalcado', 'herbal'],
     notas: {
       salida: ['castaña', 'azúcar'],
@@ -831,7 +831,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M51',
     casa: 'Hugo Boss',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.383.jpg',
+    imagen: 'img/perfumes/383.jpg',
     acordes: ['amaderado', 'afrutados', 'avainillado', 'cálido especiado', 'canela', 'aromático', 'cítrico', 'atalcado'],
     notas: {
       salida: ['manzana', 'ciruela', 'bergamota', 'limón (lima ácida)', 'musgo de roble', 'geranio'],
@@ -844,7 +844,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M23',
     casa: 'Dior',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.228.jpg',
+    imagen: 'img/perfumes/228.jpg',
     acordes: ['cuero', 'amaderado', 'ozónico', 'fresco especiado', 'aromático', 'animálico', 'acuático', 'florales'],
     notas: {
       salida: ['flor del moscadero', 'lavanda', 'cedro', 'mandarina', 'manzanilla', 'bergamota', 'flor del espino', 'limón (lima ácida)'],
@@ -857,7 +857,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M08',
     casa: 'Issey Miyake',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.721.jpg',
+    imagen: 'img/perfumes/721.jpg',
     acordes: ['cítrico', 'aromático', 'fresco especiado', 'amaderado', 'florales', 'verde'],
     notas: {
       salida: ['yuzu', 'limón (lima ácida)', 'bergamota', 'cedrón (hierba luisa, verbena de olor)', 'mandarina', 'ciprés', 'calone', 'cilantro', 'salvia', 'estragón'],
@@ -870,7 +870,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M81',
     casa: 'Valentino',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.19558.jpg',
+    imagen: 'img/perfumes/19558.jpg',
     acordes: ['amaderado', 'nueces', 'cálido especiado', 'chocolate', 'cuero', 'café', 'aromático', 'dulce'],
     notas: {
       salida: ['bergamota', 'mirto'],
@@ -883,7 +883,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M86',
     casa: 'Ralph Lauren',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.18598.jpg',
+    imagen: 'img/perfumes/18598.jpg',
     acordes: ['cítrico', 'afrutados', 'ámbar', 'cálido especiado', 'café', 'amaderado', 'aromático', 'fresco especiado'],
     notas: {
       salida: ['arándano', 'toronja (pomelo)', 'limón italiano (lima italiana)'],
@@ -896,7 +896,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M65',
     casa: 'Creed',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.9828.jpg',
+    imagen: 'img/perfumes/9828.jpg',
     acordes: ['afrutados', 'dulce', 'amaderado', 'cuero', 'cítrico', 'ahumado', 'almizclado', 'fresco'],
     notas: {
       salida: ['bergamota', 'grosellas negras', 'manzana', 'limón (lima ácida)', 'pimienta rosa'],
@@ -909,7 +909,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M26',
     casa: 'Tom Ford',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1825.jpg',
+    imagen: 'img/perfumes/1825.jpg',
     acordes: ['avainillado', 'dulce', 'tabaco', 'cálido especiado', 'afrutados', 'amaderado', 'cacao', 'atalcado'],
     notas: {
       salida: ['hojas de tabaco', 'notas especiadas'],
@@ -922,7 +922,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M09',
     casa: 'Carolina Herrera',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.297.jpg',
+    imagen: 'img/perfumes/297.jpg',
     acordes: ['cítrico', 'verde', 'fresco especiado', 'aromático', 'amaderado', 'atalcado', 'cálido especiado', 'almizclado'],
     notas: {
       salida: ['notas verdes', 'toronja (pomelo)', 'especias', 'bergamota', 'lavanda', 'petit grain'],
@@ -935,7 +935,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M07',
     casa: 'Lacoste',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.3189.jpg',
+    imagen: 'img/perfumes/3189.jpg',
     acordes: ['amaderado', 'afrutados', 'aromático', 'verde', 'fresco', 'pachulí', 'terrosos', 'conífera'],
     notas: {
       salida: ['manzana verde'],
@@ -948,7 +948,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M75',
     casa: 'Lacoste',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.18274.jpg',
+    imagen: 'img/perfumes/18274.jpg',
     acordes: ['amaderado', 'aromático', 'ozónico', 'acuático', 'fresco especiado', 'cálido especiado', 'chocolate', 'dulce'],
     notas: {
       salida: ['sandía'],
@@ -961,7 +961,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M04',
     casa: 'Calvin Klein',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.6281.jpg',
+    imagen: 'img/perfumes/6281.jpg',
     acordes: ['amaderado', 'aromático', 'fresco especiado', 'anís', 'especiado suave', 'atalcado', 'cuero'],
     notas: {
       salida: ['bayas de enebro', 'anís estrellado', 'ajenjo (absenta)', 'yaca'],
@@ -974,7 +974,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M19',
     casa: 'Jean Paul Gaultier',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.68074.jpg',
+    imagen: 'img/perfumes/68074.jpg',
     acordes: ['caramelo', 'aromático', 'dulce', 'cítrico', 'avainillado', 'ámbar', 'especiado suave', 'amaderado'],
     notas: {
       salida: ['mandarina', 'esclarea'],
@@ -987,7 +987,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M53',
     casa: 'Bharara',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.74184.jpg',
+    imagen: 'img/perfumes/74184.jpg',
     acordes: ['cítrico', 'afrutados', 'dulce', 'avainillado', 'atalcado', 'almizclado', 'ámbar', 'fresco especiado'],
     notas: {
       salida: ['naranja', 'bergamota', 'limón (lima ácida)'],
@@ -1000,7 +1000,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M108',
     casa: 'Diesel',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.5532.jpg',
+    imagen: 'img/perfumes/5532.jpg',
     acordes: ['ámbar', 'cítrico', 'cuero', 'amaderado', 'atalcado', 'animálico', 'aromático', 'violeta'],
     notas: {
       salida: ['limón de Amalfi (lima de Amalfi)', 'mandarina'],
@@ -1013,7 +1013,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M87',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.46038.jpg',
+    imagen: 'img/perfumes/46038.jpg',
     acordes: ['avainillado', 'dulce', 'cálido especiado', 'ámbar', 'amaderado', 'fresco especiado', 'alcohol', 'cítrico'],
     notas: {
       salida: ['jengibre', 'toronja (pomelo)', 'tomillo', 'bergamota', 'acordes verdes'],
@@ -1026,7 +1026,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M22',
     casa: 'Chanel',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.607.jpg',
+    imagen: 'img/perfumes/607.jpg',
     acordes: ['cítrico', 'aromático', 'avainillado', 'aldehídico', 'marino', 'dulce', 'fresco especiado', 'fresco'],
     notas: {
       salida: ['naranja', 'notas marinas', 'aldehídos', 'mandarina roja'],
@@ -1039,7 +1039,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M38',
     casa: 'Carolina Herrera',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.65988.jpg',
+    imagen: 'img/perfumes/65988.jpg',
     acordes: ['aromático', 'fresco especiado', 'afrutados', 'herbal', 'cannabis', 'fresco', 'dulce', 'almizclado'],
     notas: {
       salida: ['pera', 'marihuana (cannabis)', 'jengibre'],
@@ -1052,7 +1052,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M104',
     casa: 'Lattafa',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.88175.jpg',
+    imagen: 'img/perfumes/88175.jpg',
     acordes: ['cálido especiado', 'dulce', 'avainillado', 'canela', 'café', 'ámbar', 'atalcado'],
     notas: {
       salida: ['canela', 'cardamomo', 'jengibre'],
@@ -1065,7 +1065,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M100',
     casa: 'Lattafa',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.101124.jpg',
+    imagen: 'img/perfumes/101124.jpg',
     acordes: ['avainillado', 'cacao', 'dulce', 'lavanda', 'fresco especiado', 'cálido especiado', 'ámbar', 'aromático'],
     notas: {
       salida: ['lavanda', 'ciruela Mirabel', 'pimienta rosa'],
@@ -1078,7 +1078,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M34',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.48903.jpg',
+    imagen: 'img/perfumes/48903.jpg',
     acordes: ['amaderado', 'dulce', 'nueces', 'amielado', 'afrutados', 'cítrico', 'ámbar', 'ozónico'],
     notas: {
       salida: ['ciruela', 'notas ozónicas', 'toronja (pomelo)', 'bergamota'],
@@ -1091,7 +1091,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M76',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.42891.jpg',
+    imagen: 'img/perfumes/42891.jpg',
     acordes: ['ámbar', 'fresco especiado', 'whisky', 'animálico', 'floral blanco', 'salado', 'amaderado', 'cálido especiado'],
     notas: {
       salida: ['flor de azahar del naranjo', 'pimienta negra'],
@@ -1104,7 +1104,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M96',
     casa: 'Rabanne',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.54323.jpg',
+    imagen: 'img/perfumes/54323.jpg',
     acordes: ['marino', 'aromático', 'fresco especiado', 'salado', 'ámbar', 'cítrico', 'amaderado', 'cálido especiado'],
     notas: {
       salida: ['notas marinas', 'sal de mar', 'toronja (pomelo)'],
@@ -1117,7 +1117,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M105',
     casa: 'Jean Paul Gaultier',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.91053.jpg',
+    imagen: 'img/perfumes/91053.jpg',
     acordes: ['afrutados', 'amaderado', 'cálido especiado', 'nueces', 'balsámico', 'dulce', 'atalcado', 'fresco'],
     notas: {
       salida: ['ciruela Mirabel'],
@@ -1130,7 +1130,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M68',
     casa: 'Dolce & Gabbana',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1068.jpg',
+    imagen: 'img/perfumes/1068.jpg',
     acordes: ['cítrico', 'fresco especiado', 'aromático', 'amaderado', 'almizclado'],
     notas: {
       salida: ['toronja (pomelo)', 'bergamota', 'mandarina siciliana', 'enebro'],
@@ -1143,7 +1143,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M95',
     casa: 'Versace',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.2318.jpg',
+    imagen: 'img/perfumes/2318.jpg',
     acordes: ['cítrico', 'aromático', 'fresco especiado', 'florales', 'rosas', 'verde'],
     notas: {
       salida: ['limón (lima ácida)', 'bergamota', 'neroli', 'rosa de Mai'],
@@ -1156,7 +1156,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M93',
     casa: 'Bvlgari',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.153.jpg',
+    imagen: 'img/perfumes/153.jpg',
     acordes: ['cítrico', 'marino', 'aromático', 'acuático', 'amaderado', 'lavanda', 'fresco especiado', 'atalcado'],
     notas: {
       salida: ['mandarina', 'naranja', 'petit grain'],
@@ -1169,7 +1169,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M30',
     casa: 'Nautica',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.913.jpg',
+    imagen: 'img/perfumes/913.jpg',
     acordes: ['verde', 'afrutados', 'florales', 'fresco', 'atalcado', 'almizclado', 'acuático', 'amaderado'],
     notas: {
       salida: ['hojas verdes', 'manzana'],
@@ -1182,7 +1182,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M11',
     casa: 'Tommy Hilfiger',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.6314.jpg',
+    imagen: 'img/perfumes/6314.jpg',
     acordes: ['verde', 'fresco especiado', 'cítrico', 'aromático', 'afrutados', 'lavanda', 'fresco', 'atalcado'],
     notas: {
       salida: ['menta', 'bergamota', 'toronja (pomelo)', 'lavanda'],
@@ -1195,7 +1195,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M12',
     casa: 'Hugo Boss',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.64606.jpg',
+    imagen: 'img/perfumes/64606.jpg',
     acordes: ['amaderado', 'aromático', 'conífera', 'fresco especiado', 'fresco', 'lavanda', 'afrutados', 'verde'],
     notas: {
       salida: ['manzana verde'],
@@ -1208,7 +1208,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M64',
     casa: 'Hugo Boss',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.11070.jpg',
+    imagen: 'img/perfumes/11070.jpg',
     acordes: ['avainillado', 'amaderado', 'afrutados', 'ámbar', 'dulce', 'ahumado', 'fresco especiado', 'balsámico'],
     notas: {
       salida: ['manzana roja', 'cilantro'],
@@ -1221,7 +1221,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M85',
     casa: 'Hugo Boss',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.17157.jpg',
+    imagen: 'img/perfumes/17157.jpg',
     acordes: ['afrutados', 'dulce', 'verde', 'metálico', 'aromático', 'cítrico', 'ámbar', 'especiado suave'],
     notas: {
       salida: ['notas metálicas', 'toronja (pomelo)', 'pimienta rosa', 'gálbano'],
@@ -1234,7 +1234,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M111',
     casa: 'Gucci',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.11037.jpg',
+    imagen: 'img/perfumes/11037.jpg',
     acordes: ['cítrico', 'lavanda', 'amaderado', 'aromático', 'floral blanco', 'pachulí', 'dulce', 'avainillado'],
     notas: {
       salida: ['lavanda', 'limón de Amalfi (lima de Amalfi)'],
@@ -1247,7 +1247,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M17',
     casa: 'Montblanc',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.4023.jpg',
+    imagen: 'img/perfumes/4023.jpg',
     acordes: ['amaderado', 'cítrico', 'fresco especiado', 'atalcado', 'almizclado', 'aromático'],
     notas: {
       salida: ['bambú', 'bergamota', 'mandarina'],
@@ -1260,7 +1260,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M18',
     casa: 'Antonio Banderas',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1088.jpg',
+    imagen: 'img/perfumes/1088.jpg',
     acordes: ['aromático', 'afrutados', 'marino', 'acuático', 'verde', 'fresco especiado', 'ozónico', 'fresco'],
     notas: {
       salida: ['melón', 'bergamota', 'menta', 'grosellas negras'],
@@ -1273,7 +1273,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M06',
     casa: 'Enrique Iglesias',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.25965.jpg',
+    imagen: 'img/perfumes/25965.jpg',
     acordes: ['cítrico', 'cuero', 'cálido especiado', 'avainillado', 'dulce', 'fresco especiado', 'amaderado', 'violeta'],
     notas: {
       salida: ['mandarina', 'violeta', 'limón (lima ácida)'],
@@ -1286,7 +1286,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M88',
     casa: 'Xerjoff',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.17786.jpg',
+    imagen: 'img/perfumes/17786.jpg',
     acordes: ['amaderado', 'ámbar', 'atalcado', 'cálido especiado', 'oud', 'lavanda', 'avainillado', 'almizclado'],
     notas: {
       salida: ['palisandro', 'lavanda', 'canela', 'manzana'],
@@ -1299,7 +1299,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M82',
     casa: 'Tom Ford',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.50239.jpg',
+    imagen: 'img/perfumes/50239.jpg',
     acordes: ['cuero', 'animálico', 'cálido especiado', 'floral blanco', 'ámbar', 'ahumado', 'terrosos', 'musgoso'],
     notas: {
       salida: ['cardamomo'],
@@ -1312,7 +1312,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M92',
     casa: 'Al Haramain',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.51816.jpg',
+    imagen: 'img/perfumes/51816.jpg',
     acordes: ['dulce', 'afrutados', 'ozónico', 'avainillado', 'atalcado', 'almizclado', 'fresco', 'acuático'],
     notas: {
       salida: ['bergamota', 'notas verdes'],
@@ -1325,7 +1325,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'M50',
     casa: 'Ted Lapidus',
     categoria: 'Hombre',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.5943.jpg',
+    imagen: 'img/perfumes/5943.jpg',
     acordes: ['amaderado', 'dulce', 'aromático', 'ámbar', 'amielado', 'balsámico', 'fresco especiado', 'cálido especiado'],
     notas: {
       salida: ['piña', 'lavanda', 'abrótano', 'bayas de enebro', 'albahaca', 'limón (lima ácida)', 'bergamota'],
@@ -1338,7 +1338,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F21',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.76880.jpg',
+    imagen: 'img/perfumes/76880.jpg',
     acordes: ['dulce', 'avainillado', 'atalcado', 'tropical', 'almizclado', 'afrutados', 'florales', 'cítrico'],
     notas: {
       salida: ['orquídea', 'heliotropo', 'naranja tangerina'],
@@ -1351,7 +1351,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F25',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.10190.jpg',
+    imagen: 'img/perfumes/10190.jpg',
     acordes: ['afrutados', 'dulce', 'fresco', 'cítrico', 'florales', 'tropical', 'floral blanco', 'rosas'],
     notas: {
       salida: ['maracuyá (fruta de la pasión)', 'toronja (pomelo)', 'piña', 'naranja tangerina', 'fresa'],
@@ -1364,7 +1364,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F51',
     casa: 'Dior',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.68905.jpg',
+    imagen: 'img/perfumes/68905.jpg',
     acordes: ['atalcado', 'avainillado', 'rosas', 'florales', 'afrutados', 'dulce', 'fresco', 'iris'],
     notas: {
       salida: ['iris', 'peonía', 'lirio de los valles (muguete)'],
@@ -1377,7 +1377,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F48',
     casa: 'Parfums de Marly',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.43871.jpg',
+    imagen: 'img/perfumes/43871.jpg',
     acordes: ['rosas', 'florales', 'afrutados', 'fresco', 'almizclado', 'aromático', 'verde', 'atalcado'],
     notas: {
       salida: ['lichi', 'ruibarbo', 'bergamota', 'nuez moscada', 'grosellas negras'],
@@ -1390,7 +1390,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F74',
     casa: 'Burberry',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.51694.jpg',
+    imagen: 'img/perfumes/51694.jpg',
     acordes: ['afrutados', 'dulce', 'amaderado', 'atalcado', 'almizclado'],
     notas: {
       salida: ['fresa', 'frambuesa', 'zarzamora (frambuesa negra)', 'cereza ácida (guinda)', 'grosellas negras', 'mandarina', 'limón (lima ácida)'],
@@ -1403,7 +1403,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F34',
     casa: 'Chanel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.40069.jpg',
+    imagen: 'img/perfumes/40069.jpg',
     acordes: ['amaderado', 'aldehídico', 'fresco', 'floral blanco', 'atalcado', 'terrosos', 'floral amarillo', 'iris'],
     notas: {
       salida: ['aldehídos', 'ylang-ylang', 'neroli', 'bergamota', 'durazno (melocotón)'],
@@ -1416,7 +1416,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F85',
     casa: 'Chanel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.8069.jpg',
+    imagen: 'img/perfumes/8069.jpg',
     acordes: ['florales', 'afrutados', 'cítrico', 'dulce', 'fresco especiado', 'atalcado', 'floral blanco', 'almizclado'],
     notas: {
       salida: ['membrillo', 'toronja (pomelo)'],
@@ -1429,7 +1429,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F49',
     casa: 'Ariana Grande',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.39970.jpg',
+    imagen: 'img/perfumes/39970.jpg',
     acordes: ['dulce', 'afrutados', 'avainillado', 'atalcado', 'lactónico'],
     notas: {
       salida: ['zarzamora (frambuesa negra)', 'pera', 'bergamota'],
@@ -1442,7 +1442,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F03',
     casa: 'Paris Hilton',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1434.jpg',
+    imagen: 'img/perfumes/1434.jpg',
     acordes: ['afrutados', 'floral blanco', 'fresco', 'florales', 'atalcado', 'dulce', 'floral amarillo', 'verde'],
     notas: {
       salida: ['melón', 'manzana', 'durazno (melocotón)'],
@@ -1455,7 +1455,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F20',
     casa: 'Britney Spears',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.600.jpg',
+    imagen: 'img/perfumes/600.jpg',
     acordes: ['dulce', 'afrutados', 'tropical', 'fresco', 'chocolate'],
     notas: {
       salida: ['kiwi', 'lichi rojo', 'membrillo'],
@@ -1468,7 +1468,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F13',
     casa: 'Bvlgari',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.14297.jpg',
+    imagen: 'img/perfumes/14297.jpg',
     acordes: ['florales', 'amaderado', 'fresco especiado', 'afrutados', 'almizclado', 'cítrico', 'acuático', 'atalcado'],
     notas: {
       salida: ['bergamota', 'Bayas de Goji'],
@@ -1481,7 +1481,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F15',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.286.jpg',
+    imagen: 'img/perfumes/286.jpg',
     acordes: ['floral blanco', 'nardos', 'verde', 'animálico', 'amaderado', 'floral amarillo', 'almizclado', 'atalcado'],
     notas: {
       salida: ['chabacano', 'flor de azahar del naranjo', 'notas verdes', 'palo de rosa de Brasil', 'bergamota'],
@@ -1494,7 +1494,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F73',
     casa: 'Calvin Klein',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.253.jpg',
+    imagen: 'img/perfumes/253.jpg',
     acordes: ['amaderado', 'florales', 'dulce', 'atalcado', 'ámbar', 'afrutados', 'violeta', 'fresco especiado'],
     notas: {
       salida: ['granada', 'caqui (pérsimo)', 'acordes verdes'],
@@ -1507,7 +1507,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F56',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.80722.jpg',
+    imagen: 'img/perfumes/80722.jpg',
     acordes: ['amaderado', 'floral blanco', 'pachulí', 'cálido especiado', 'caramelo', 'atalcado', 'ámbar', 'afrutados'],
     notas: {
       salida: ['jazmín', 'durazno (melocotón)'],
@@ -1520,7 +1520,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F60',
     casa: 'Cacharel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.238.jpg',
+    imagen: 'img/perfumes/238.jpg',
     acordes: ['cítrico', 'afrutados', 'avainillado', 'especiado suave', 'aromático', 'dulce', 'floral blanco', 'atalcado'],
     notas: {
       salida: ['grosellas negras', 'naranja', 'mandarina', 'toronja (pomelo)', 'casia', 'bergamota'],
@@ -1533,7 +1533,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F35',
     casa: 'Chanel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.610.jpg',
+    imagen: 'img/perfumes/610.jpg',
     acordes: ['pachulí', 'amaderado', 'terrosos', 'dulce', 'cítrico', 'almizclado', 'afrutados', 'especiado suave'],
     notas: {
       salida: ['pachulí', 'pimienta rosa', 'piña', 'jacinto', 'iris'],
@@ -1546,7 +1546,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F50',
     casa: 'Chanel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.43718.jpg',
+    imagen: 'img/perfumes/43718.jpg',
     acordes: ['floral blanco', 'cítrico', 'amaderado', 'dulce', 'afrutados', 'almizclado', 'floral amarillo', 'atalcado'],
     notas: {
       salida: ['toronja (pomelo)', 'mandarina', 'grosellas negras'],
@@ -1559,7 +1559,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F65',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.83320.jpg',
+    imagen: 'img/perfumes/83320.jpg',
     acordes: ['tropical', 'dulce', 'floral blanco', 'avainillado', 'afrutados', 'atalcado', 'coco', 'almizclado'],
     notas: {
       salida: ['mango', 'coco', 'maracuyá (fruta de la pasión)'],
@@ -1572,7 +1572,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F89',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.93628.jpg',
+    imagen: 'img/perfumes/93628.jpg',
     acordes: ['dulce', 'avainillado', 'caramelo', 'lactónico', 'atalcado', 'amielado'],
     notas: {
       salida: ['caramelo', 'leche', 'azúcar'],
@@ -1585,7 +1585,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F43',
     casa: 'Tommy Hilfiger',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.3016.jpg',
+    imagen: 'img/perfumes/3016.jpg',
     acordes: ['cítrico', 'floral blanco', 'florales', 'afrutados', 'aromático', 'rosas', 'verde', 'amaderado'],
     notas: {
       salida: ['manzano en flor', 'mandarina', 'camelia', 'grosellas negras'],
@@ -1598,7 +1598,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F08',
     casa: 'Paris Hilton',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1431.jpg',
+    imagen: 'img/perfumes/1431.jpg',
     acordes: ['afrutados', 'dulce', 'champán', 'cítrico', 'tropical', 'aldehídico', 'floral blanco', 'floral amarillo'],
     notas: {
       salida: ['champaña', 'maracuyá (fruta de la pasión)', 'durazno (melocotón)', 'naranja', 'mimosa'],
@@ -1611,7 +1611,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F17',
     casa: 'Elizabeth Taylor',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.887.jpg',
+    imagen: 'img/perfumes/887.jpg',
     acordes: ['floral blanco', 'aldehídico', 'amaderado', 'floral amarillo', 'fresco', 'cálido especiado', 'florales', 'cítrico'],
     notas: {
       salida: ['aldehídos', 'azucena', 'neroli', 'naranja', 'bergamota'],
@@ -1624,7 +1624,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F41',
     casa: 'Issey Miyake',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.720.jpg',
+    imagen: 'img/perfumes/720.jpg',
     acordes: ['florales', 'fresco', 'floral blanco', 'ozónico', 'acuático', 'rosas'],
     notas: {
       salida: ['flor de loto', 'melón', 'fresia', 'agua de rosas', 'rosa', 'calone', 'ciclamen (violeta persa)'],
@@ -1637,7 +1637,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F54',
     casa: 'Dior',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.218.jpg',
+    imagen: 'img/perfumes/218.jpg',
     acordes: ['afrutados', 'dulce', 'ámbar', 'floral blanco', 'amaderado', 'cálido especiado', 'balsámico', 'nardos'],
     notas: {
       salida: ['ciruela', 'bayas silvestres', 'cilantro', 'anís', 'palo de rosa de Brasil'],
@@ -1650,7 +1650,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F102',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.90278.jpg',
+    imagen: 'img/perfumes/90278.jpg',
     acordes: ['cítrico', 'fresco', 'florales', 'amaderado', 'floral blanco', 'rosas', 'fresco especiado'],
     notas: {
       salida: ['cítricos'],
@@ -1663,7 +1663,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F92',
     casa: 'Afnan',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.78541.jpg',
+    imagen: 'img/perfumes/78541.jpg',
     acordes: ['cítrico', 'afrutados', 'dulce', 'almizclado', 'ámbar', 'atalcado', 'fresco especiado'],
     notas: {
       salida: ['toronja (pomelo)', 'mandarina', 'bergamota'],
@@ -1676,7 +1676,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F62',
     casa: 'Hugo Boss',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.38998.jpg',
+    imagen: 'img/perfumes/38998.jpg',
     acordes: ['afrutados', 'florales', 'dulce', 'cacao', 'lactónico'],
     notas: {
       salida: ['durazno (melocotón)', 'fresia'],
@@ -1689,7 +1689,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F30',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.7993.jpg',
+    imagen: 'img/perfumes/7993.jpg',
     acordes: ['avainillado', 'coco', 'dulce', 'lactónico', 'tropical', 'atalcado'],
   },
   {
@@ -1697,7 +1697,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F31',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.56836.jpg',
+    imagen: 'img/perfumes/56836.jpg',
     acordes: ['avainillado', 'atalcado', 'amaderado', 'almizclado', 'ámbar', 'dulce'],
   },
   {
@@ -1705,7 +1705,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F09',
     casa: 'Katy Perry',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.13710.jpg',
+    imagen: 'img/perfumes/13710.jpg',
     acordes: ['avainillado', 'floral blanco', 'afrutados', 'dulce', 'atalcado', 'cítrico', 'fresco', 'acuático'],
     notas: {
       salida: ['pera', 'naranja tangerina', 'gardenia', 'jazmín'],
@@ -1718,7 +1718,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F59',
     casa: 'Bvlgari',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.152.jpg',
+    imagen: 'img/perfumes/152.jpg',
     acordes: ['amaderado', 'florales', 'almizclado', 'verde', 'acuático', 'ozónico', 'afrutados', 'fresco'],
     notas: {
       salida: ['bambú', 'pera'],
@@ -1731,7 +1731,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F71',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.31507.jpg',
+    imagen: 'img/perfumes/31507.jpg',
     acordes: ['cítrico', 'amaderado', 'floral blanco', 'cuero', 'dulce', 'animálico', 'aromático', 'atalcado'],
     notas: {
       salida: ['toronja (pomelo)', 'bergamota', 'limón (lima ácida)'],
@@ -1744,7 +1744,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F97',
     casa: 'Carolina Herrera',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.105931.jpg',
+    imagen: 'img/perfumes/105931.jpg',
     acordes: ['florales', 'tropical', 'afrutados', 'avainillado', 'fresco', 'pachulí'],
     notas: {
       salida: ['pitahaya', 'piña', 'mandarina amarilla'],
@@ -1757,7 +1757,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F22',
     casa: 'Paris Hilton',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.1202.jpg',
+    imagen: 'img/perfumes/1202.jpg',
     acordes: ['afrutados', 'dulce', 'ámbar', 'atalcado', 'cítrico', 'florales', 'amaderado', 'animálico'],
     notas: {
       salida: ['nectarina', 'grosellas negras', 'clementina'],
@@ -1770,7 +1770,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F44',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.7988.jpg',
+    imagen: 'img/perfumes/7988.jpg',
     acordes: ['afrutados', 'florales', 'fresco', 'dulce', 'atalcado', 'floral blanco'],
     notas: {
       salida: ['durazno (melocotón)', 'flor del cerezo', 'manzana roja'],
@@ -1783,7 +1783,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F28',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.7989.jpg',
+    imagen: 'img/perfumes/7989.jpg',
     acordes: ['afrutados', 'florales', 'dulce', 'herbal', 'amargo'],
   },
   {
@@ -1791,7 +1791,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F29',
     casa: 'Victoria\'s Secret',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.13036.jpg',
+    imagen: 'img/perfumes/13036.jpg',
     acordes: ['tropical', 'afrutados', 'dulce', 'florales', 'terpénico'],
   },
   {
@@ -1799,7 +1799,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F52',
     casa: 'Calvin Klein',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.257.jpg',
+    imagen: 'img/perfumes/257.jpg',
     acordes: ['florales', 'floral blanco', 'verde', 'aromático', 'cálido especiado', 'atalcado', 'fresco', 'herbal'],
     notas: {
       salida: ['notas verdes', 'fresia', 'salvia', 'cítricos', 'mandarina'],
@@ -1812,7 +1812,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F23',
     casa: 'Escada',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.47255.jpg',
+    imagen: 'img/perfumes/47255.jpg',
     acordes: ['acuático', 'ozónico', 'afrutados', 'dulce', 'fresco'],
     notas: {
       salida: ['pera', 'calone', 'naranja tangerina'],
@@ -1825,7 +1825,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F82',
     casa: 'Escada',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.10611.jpg',
+    imagen: 'img/perfumes/10611.jpg',
     acordes: ['afrutados', 'dulce', 'tropical', 'cítrico', 'coco'],
     notas: {
       salida: ['mango', 'nectarina', 'naranja sanguina'],
@@ -1838,7 +1838,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F87',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.84309.jpg',
+    imagen: 'img/perfumes/84309.jpg',
     acordes: ['afrutados', 'rosas', 'dulce', 'fresco', 'tropical', 'florales', 'acuático', 'almizclado'],
     notas: {
       salida: ['lichi', 'frambuesa', 'hojas de violeta'],
@@ -1851,7 +1851,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F67',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.114395.jpg',
+    imagen: 'img/perfumes/114395.jpg',
     acordes: ['dulce', 'afrutados', 'avainillado', 'atalcado', 'almizclado'],
     notas: {
       salida: ['fresa', 'Crema chantilly'],
@@ -1864,7 +1864,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F68',
     casa: 'Lattafa',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.98937.jpg',
+    imagen: 'img/perfumes/98937.jpg',
     acordes: ['dulce', 'atalcado', 'almendrado', 'avainillado', 'almizclado', 'amaderado', 'nueces', 'afrutados'],
     notas: {
       salida: ['Leche de rosas'],
@@ -1877,7 +1877,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F78',
     casa: 'Armaf',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.98717.jpg',
+    imagen: 'img/perfumes/98717.jpg',
     acordes: ['afrutados', 'atalcado', 'acerezado', 'amaderado', 'rosas', 'dulce', 'avainillado', 'cítrico'],
     notas: {
       salida: ['bayas silvestres', 'cereza', 'naranja', 'bergamota'],
@@ -1890,7 +1890,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F96',
     casa: 'Armaf',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.98718.jpg',
+    imagen: 'img/perfumes/98718.jpg',
     acordes: ['avainillado', 'coco', 'dulce', 'floral blanco', 'almizclado', 'afrutados', 'florales', 'atalcado'],
     notas: {
       salida: ['bayas silvestres', 'notas verdes'],
@@ -1903,7 +1903,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F77',
     casa: 'Dolce & Gabbana',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.84951.jpg',
+    imagen: 'img/perfumes/84951.jpg',
     acordes: ['avainillado', 'dulce', 'floral blanco', 'lactónico', 'ron', 'atalcado', 'cítrico'],
     notas: {
       salida: ['Limón confitado'],
@@ -1916,7 +1916,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F91',
     casa: 'Givenchy',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.4.jpg',
+    imagen: 'img/perfumes/4.jpg',
     acordes: ['floral blanco', 'fresco especiado', 'amaderado', 'avainillado', 'nardos', 'animálico', 'atalcado'],
     notas: {
       salida: ['nuez moscada', 'gardenia', 'flor del naranjo africano', 'notas verdes', 'bergamota'],
@@ -1929,7 +1929,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F95',
     casa: 'Cacharel',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.236.jpg',
+    imagen: 'img/perfumes/236.jpg',
     acordes: ['floral blanco', 'florales', 'verde', 'amaderado', 'terrosos', 'fresco especiado', 'aromático', 'animálico'],
     notas: {
       salida: ['azucena blanca', 'jacinto', 'madreselva', 'gálbano', 'flor de azahar del naranjo', 'lavanda', 'bergamota', 'limón (lima ácida)', 'grosellas negras'],
@@ -1942,7 +1942,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F83',
     casa: 'Bvlgari',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.780.jpg',
+    imagen: 'img/perfumes/780.jpg',
     acordes: ['atalcado', 'iris', 'avainillado', 'amaderado', 'almendrado', 'florales', 'verde', 'violeta'],
     notas: {
       salida: ['notas verdes', 'toronja (pomelo) rosada'],
@@ -1955,7 +1955,7 @@ export const FRAGANCIAS: Fragancia[] = [
     codigo: 'F88',
     casa: 'Moschino',
     categoria: 'Mujer',
-    imagen: 'https://fimgs.net/mdimg/perfume-thumbs/375x500.66098.jpg',
+    imagen: 'img/perfumes/66098.jpg',
     acordes: ['afrutados', 'dulce', 'rosas', 'tropical', 'florales', 'cítrico'],
     notas: {
       salida: ['Frutas confitadas', 'limón (lima ácida)', 'naranja amarga'],

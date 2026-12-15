@@ -132,6 +132,13 @@ agregarColumna('insumos', 'casa', 'TEXT');
 agregarColumna('ventas', 'entrega', 'TEXT');
 // Empaques que se pueden apagar (p. ej. bolsa de tela si se compran bolsas ya hechas).
 agregarColumna('empaques', 'activo', 'INTEGER NOT NULL DEFAULT 1');
+// Teléfono del cliente (opcional) para escribirle por WhatsApp desde el panel.
+agregarColumna('ventas', 'telefono', 'TEXT');
+// Recordatorios a clientes ya enviados (recarga o cobro), para no mostrarlos de nuevo.
+db.exec(`CREATE TABLE IF NOT EXISTS recordatorios_cliente (
+  clave TEXT PRIMARY KEY,
+  fecha TEXT NOT NULL
+)`);
 
 // Datos iniciales (solo se crean si no existen).
 const insertarBasico = db.prepare(

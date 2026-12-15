@@ -5,5 +5,18 @@
   "scope": "/admin/",
   "display": "standalone",
   "background_color": "#0f0d0b",
-  "theme_color": "#0f0d0b"
+  "theme_color": "#0f0d0b",
+  "icons": [
+    {
+      "src": "/admin/icono-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/admin/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
